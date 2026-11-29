@@ -58,6 +58,13 @@ const languageButton = document.querySelector('.language-switch');
 const tabs = Array.from(document.querySelectorAll('[data-mode]'));
 let language = 'ru';
 let activeMode = 'generate';
+const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+function animateElement(element, keyframes, options = {}) {
+  if (motionPreference.matches || !element?.animate) return;
+  element.getAnimations?.().forEach(animation => animation.cancel());
+  return element.animate(keyframes, { duration: 360, easing: 'cubic-bezier(.22, 1, .36, 1)', ...options });
+}
 try {
   const saved = localStorage.getItem('pikselvra-website-language');
   language = saved === 'en' || saved === 'ru' ? saved : navigator.language.toLowerCase().startsWith('ru') ? 'ru' : 'en';
@@ -65,7 +72,10 @@ try {
   language = navigator.language.toLowerCase().startsWith('ru') ? 'ru' : 'en';
 }
 
-function renderWorkflow(mode) {
+function renderWorkflow(mode, animate = false) {
+  const panel = document.getElementById('workflow-panel');
+  const previousHeight = panel.getBoundingClientRect().height;
+  panel.getAnimations?.().forEach(animation => animation.cancel());
   activeMode = mode;
   const data = workflows[language][mode];
   document.getElementById('workflow-kicker').textContent = data.kicker;
@@ -81,7 +91,17 @@ function renderWorkflow(mode) {
     tab.setAttribute('aria-selected', String(selected));
     tab.tabIndex = selected ? 0 : -1;
   });
-  document.getElementById('workflow-panel').setAttribute('aria-labelledby', `tab-${mode}`);
+  panel.setAttribute('aria-labelledby', `tab-${mode}`);
+  if (animate) {
+    const nextHeight = panel.getBoundingClientRect().height;
+    if (Math.abs(nextHeight - previousHeight) > 1) {
+      animateElement(panel, [{ height: `${previousHeight}px` }, { height: `${nextHeight}px` }]);
+    }
+    animateElement(panel.querySelector('.workflow-panel-text'), [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'translateY(0)' }]);
+    panel.querySelectorAll('.pipeline-node').forEach((node, index) => {
+      animateElement(node, [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'translateY(0)' }], { delay: index * 55, fill: 'backwards' });
+    });
+  }
 }
 
 function renderLanguage() {
@@ -108,9 +128,10 @@ languageButton.addEventListener('click', () => {
   language = language === 'ru' ? 'en' : 'ru';
   try { localStorage.setItem('pikselvra-website-language', language); } catch { /* Storage is optional. */ }
   renderLanguage();
+  animateElement(document.querySelector('.hero-copy'), [{ opacity: .3 }, { opacity: 1 }], { duration: 260 });
 });
 tabs.forEach((tab, index) => {
-  tab.addEventListener('click', () => renderWorkflow(tab.dataset.mode));
+  tab.addEventListener('click', () => renderWorkflow(tab.dataset.mode, true));
   tab.addEventListener('keydown', event => {
     let nextIndex;
     if (event.key === 'ArrowRight') nextIndex = (index + 1) % tabs.length;
@@ -119,7 +140,7 @@ tabs.forEach((tab, index) => {
     if (event.key === 'End') nextIndex = tabs.length - 1;
     if (nextIndex === undefined) return;
     event.preventDefault();
-    renderWorkflow(tabs[nextIndex].dataset.mode);
+    renderWorkflow(tabs[nextIndex].dataset.mode, true);
     tabs[nextIndex].focus();
   });
 });
@@ -133,3 +154,75 @@ avatar.width = 40;
 avatar.height = 40;
 avatar.onload = () => document.querySelector('.brand-icon').replaceChildren(avatar);
 avatar.src = 'assets/avatar.png';
+
+
+// Reveal content once as it enters the viewport. Content remains visible without JS or with reduced motion.
+const revealTargets = Array.from(document.querySelectorAll('.section-heading, .feature-card, .control-graphic, .control-copy, .start-panel, .faq-section, .closing-section, .site-footer'));
+let revealObserver;
+function revealAll() {
+  revealObserver?.disconnect();
+  revealTargets.forEach(element => element.classList.add('is-visible'));
+}
+function setupReveals() {
+  if (motionPreference.matches || !('IntersectionObserver' in window)) return;
+  revealObserver = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if (!entry.isIntersecting) return;
+      entry.target.classList.add('is-visible');
+      revealObserver.unobserve(entry.target);
+    });
+  }, { threshold: .08, rootMargin: '0px 0px -24px 0px' });
+  revealTargets.forEach(element => {
+    element.classList.add('reveal');
+    if (element.matches('.feature-card')) {
+      element.style.setProperty('--reveal-delay', `${Array.from(element.parentElement.children).indexOf(element) % 2 * 80}ms`);
+    }
+    revealObserver.observe(element);
+  });
+}
+if (!motionPreference.matches) document.documentElement.classList.add('motion-ready');
+setupReveals();
+motionPreference.addEventListener('change', () => {
+  document.documentElement.classList.toggle('motion-ready', !motionPreference.matches);
+  if (motionPreference.matches) {
+    document.getAnimations?.().forEach(animation => animation.cancel());
+    revealAll();
+  } else setupReveals();
+});
+
+// Keep native details semantics while smoothly opening and closing answers, including keyboard activation.
+document.querySelectorAll('.faq-list details').forEach(details => {
+  const summary = details.querySelector('summary');
+  let animation;
+  let desiredOpen = details.open;
+  details.addEventListener('toggle', () => {
+    if (!animation) desiredOpen = details.open;
+  });
+  summary.addEventListener('click', event => {
+    if (motionPreference.matches || !details.animate) return;
+    if (!animation) desiredOpen = details.open;
+    event.preventDefault();
+    const from = details.getBoundingClientRect().height;
+    animation?.cancel();
+    desiredOpen = !desiredOpen;
+    details.open = true;
+    const style = getComputedStyle(details);
+    const borders = parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth);
+    const to = desiredOpen ? details.scrollHeight + borders : summary.getBoundingClientRect().height + borders;
+    const currentAnimation = details.animate([{ height: `${from}px` }, { height: `${to}px` }], { duration: 320, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+    animation = currentAnimation;
+    currentAnimation.onfinish = () => {
+      if (animation !== currentAnimation) return;
+      details.open = desiredOpen;
+      animation = undefined;
+    };
+  });
+  motionPreference.addEventListener('change', () => {
+    if (!motionPreference.matches) return;
+    if (animation) {
+      animation.cancel();
+      animation = undefined;
+      details.open = desiredOpen;
+    }
+  });
+});

@@ -12,6 +12,7 @@ The desktop application's source remains in the organization's private `app` rep
 - Russian and English copy; language selection follows the browser on first visit and can be changed using the language button.
 - Generation, reusable cascade blocks, processing, Civitai models, LAN hosts, and settings backups.
 - Interactive workflow tabs, keyboard navigation, native FAQ disclosures, and responsive layouts.
+- Scroll reveals, gentle illustration motion, smooth workflow and FAQ transitions, and hover feedback. System reduced-motion preferences disable animation and preserve visible content.
 - Illustrative interface artwork built with CSS. It is labeled as a concept and is not presented as an application screenshot.
 - No tracking, remote fonts, build dependencies, or third-party JavaScript.
 
