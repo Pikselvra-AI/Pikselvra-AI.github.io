@@ -41,4 +41,4 @@ When a public installer becomes available, update both languages and replace the
 
 ## Privacy
 
-The site uses optional browser local storage solely to remember the selected language. All other interactions run locally. GitHub Pages hosts the site under GitHub's service and privacy policies. Following a GitHub link opens GitHub in a new tab.
+The site uses optional browser local storage solely to remember the selected language. All other interactions run locally. GitHub Pages hosts the site under GitHub's service and privacy policies.

@@ -26,7 +26,7 @@ const english = {
   'control.backupTitle': 'Your settings travel with you', 'control.backupText': 'Export and restore your app settings, including cascade block names, templates, and their parameters.',
   'start.eyebrow': 'A SIMPLE FIRST STEP', 'start.title': 'Find your<br>creative flow.',
   'start.description': 'Pikselvra is a workspace around your generation engine. To get started, you need the app and an available Fooocus instance.',
-  'start.cta': 'Visit the project on GitHub', 'start.step1Title': 'Prepare your engine', 'start.step1Text': 'Run a compatible Fooocus API locally or on an accessible computer.',
+  'start.step1Title': 'Prepare your engine', 'start.step1Text': 'Run a compatible Fooocus API locally or on an accessible computer.',
   'start.step2Title': 'Connect your workspace', 'start.step2Text': 'Select a host, choose your models, and set an output folder in the app.',
   'start.step3Title': 'Create your first result', 'start.step3Text': 'Start with a prompt. Save your settings as a template when you find your style.',
   'faq.title': 'A few things<br>before you begin.',
