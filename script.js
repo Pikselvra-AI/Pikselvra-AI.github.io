@@ -29,7 +29,6 @@ const english = {
   'start.cta': 'Visit the project on GitHub', 'start.step1Title': 'Prepare your engine', 'start.step1Text': 'Run a compatible Fooocus API locally or on an accessible computer.',
   'start.step2Title': 'Connect your workspace', 'start.step2Text': 'Select a host, choose your models, and set an output folder in the app.',
   'start.step3Title': 'Create your first result', 'start.step3Text': 'Start with a prompt. Save your settings as a template when you find your style.',
-  'start.availability': 'The application source is in a private repository. Public installers are not currently hosted on this website.',
   'faq.title': 'A few things<br>before you begin.',
   'faq.q1': 'Is Pikselvra a separate AI model?', 'faq.a1': 'No. It is a desktop app for organizing generation through the Fooocus API, managing models, and processing image batches. Results depend on your models and engine settings.',
   'faq.q2': 'Does every workstation need a powerful computer?', 'faq.a2': 'Generation can run on a connected computer on your local network. The required engines and models must be available on that machine; the app on your workstation manages the tasks.',
