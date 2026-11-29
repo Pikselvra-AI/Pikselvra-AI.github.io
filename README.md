@@ -1,0 +1,44 @@
+# Pikselvra AI website
+
+The public information website for **Pikselvra AI**, a desktop workspace for Fooocus image generation, cascade generation, model libraries, and batch image processing.
+
+**Website:** https://pikselvra-ai.github.io/  
+**Organization:** https://github.com/Pikselvra-AI
+
+The desktop application's source remains in the organization's private `app` repository. This repository contains only the public website and brand assets. It contains no application source, credentials, models, or installers.
+
+## Content
+
+- Russian and English copy; language selection follows the browser on first visit and can be changed using the language button.
+- Generation, reusable cascade blocks, processing, Civitai models, LAN hosts, and settings backups.
+- Interactive workflow tabs, keyboard navigation, native FAQ disclosures, and responsive layouts.
+- Illustrative interface artwork built with CSS. It is labeled as a concept and is not presented as an application screenshot.
+- No tracking, remote fonts, build dependencies, or third-party JavaScript.
+
+## Local preview
+
+```sh
+python3 -m http.server 4173
+```
+
+Open http://localhost:4173/ from this directory. Source files are `index.html`, `styles.css`, and `script.js`.
+
+## Deployment
+
+This is the organization root GitHub Pages site. The repository name must be **`Pikselvra-AI.github.io`**.
+
+1. Enable **Settings → Pages → Source → GitHub Actions**.
+2. Push to `main`, or manually run the **Deploy website** workflow.
+3. The workflow publishes only `index.html`, `styles.css`, `script.js`, `.nojekyll`, and `assets/`.
+
+No secrets or package installation are required. The workflow uses GitHub's official Pages artifact and deployment actions.
+
+When a public installer becomes available, update both languages and replace the availability note with a verified release destination. Do not link unauthenticated visitors to private repository pages as a download path.
+
+## Brand assets
+
+`assets/mark.svg` is the vector fallback and favicon. `assets/avatar.png` is the shared organization avatar. The header loads the avatar after it is available and keeps the vector fallback if loading fails.
+
+## Privacy
+
+The site uses optional browser local storage solely to remember the selected language. All other interactions run locally. GitHub Pages hosts the site under GitHub's service and privacy policies. Following a GitHub link opens GitHub in a new tab.
