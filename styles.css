@@ -7,3 +7,5 @@
 .eyebrow,.control-copy .eyebrow,.start-panel .eyebrow,.strip-inner>span{font-size:.75rem}
 .strip-inner>div{font-size:.875rem}
 @media(max-width:520px){.github-link{font-size:0}.hero-buttons{gap:16px}.feature-card{min-height:450px}.feature-card>p{line-height:1.75}.workflow-tabs button{padding-inline:10px}.workflow-panel{padding-inline:20px}.faq-list summary{line-height:1.5}.site-footer>p{line-height:1.7}}
+/* Decorative orbits stay inside the mobile preview instead of widening the page. */
+@media(max-width:800px){.hero-visual{overflow:clip}}
