@@ -71,3 +71,9 @@ Pending appearance fix: hover tooltip text uses explicit contrasting colors in b
 ## Google Drive sync copy — pending application release
 
 The current working copy updates privacy.html, security.html, terms.html, index.html, and script.js for the new Google Drive integration. Do not publish these changes until the associated app build and OAuth configuration are ready. They describe optional user-triggered settings/template sync, template previews, increasing save revisions (not app versions), drive.file scope, immutable revision files in a visible My Drive/Pikselvra AI folder, OS-keyring OAuth credentials, and local-only disconnect semantics. Each sync creates a new revision file; previous and concurrent versions are retained and never overwritten or deleted by the app. Cloud settings JSON can contain third-party API credentials and paths and has no separate app-level encryption. Source images, models, and generated output files are excluded. These statements must be checked against the final implementation before publication.
+
+
+Pending Google Drive result screen (publish with the integration release):
+- RU: «После синхронизации появляется отдельный анимированный экран: подтверждение с номером сохранения или понятная ошибка с кнопками повторной попытки и возврата. При синхронизации перед выходом успешный результат ненадолго показывается до закрытия приложения».
+- EN: “After syncing, a dedicated animated screen shows the save revision on success, or an actionable error with retry and return buttons. Sync-and-exit briefly displays success before closing the app.”
+Privacy/security/terms reviewed: this result-screen change introduces no additional data collection, transfer, permissions, or storage. Existing integration policy updates remain prepared for the same release.
