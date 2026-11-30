@@ -50,40 +50,15 @@ Follow [AGENTS.md](AGENTS.md): update both site languages and relevant policies 
 
 The site describes selecting models supplied by a connected engine. It does not promise an in-app Civitai discovery browser. Optional existing Civitai integration and its data handling remain documented in the privacy page.
 
-## Prepared for the next application release
+## Application information for v1.0.2
 
-The local app preview now keeps the canvas and prompt visible in one desktop viewport, uses one settings scroll area, and remembers locations in internal template/folder windows. This is unreleased preview behavior: publish corresponding RU/EN feature notes only when that application build is released. The current website scope correction removes the built-in Civitai browser from marketing without claiming this preview is already downloadable.
+Publish this source after the associated application release succeeds. The RU/EN landing page, privacy, security, and terms describe manual Google Drive synchronization, template previews, save revisions, animated result screens, and cloud encryption.
 
-Pending application release: show a persistent shutdown progress dialog while background engines stop; cleanup runs away from the UI thread. Closing to tray remains immediate and does not display a shutdown dialog. RU: при выходе показывается «Завершаем процессы…», остановка движков не блокирует интерфейс; сворачивание в трей не считается выходом.
+- Sync is manual. Every save creates an immutable revision in the visible Pikselvra AI folder; previous and concurrent copies remain available.
+- App-key encryption is enabled by default. Its shared key is extractable; it does not provide user-exclusive confidentiality. Optional password encryption uses AES-256-GCM and PBKDF2-HMAC-SHA256 with 600,000 iterations.
+- A validated password is stored per account in macOS Keychain / Windows Credential Manager after successful sync and restored by native code on later launches. The stored secret is not returned to JavaScript or included in JSON preferences, exports, or cloud payloads. OS storage failure is explicit; there is no plaintext-file fallback. Forgetting the password on this device or disconnecting deletes the local saved password.
+- Manual settings exports include encryption-mode and exit-reminder switches, excluding passwords and Google OAuth credentials. Local settings/recovery files remain plaintext; normal exports keep their previous built-in-key format.
+- OAuth uses drive.file. Model binaries, source images, and generated output files are excluded; template previews and settings, including any service credentials in them, are included.
+- Google still receives file metadata. New encryption choices apply to new saves; old copies are unchanged. Forgetting a password does not delete cloud copies or revoke Google's OAuth grant.
 
-Pending splitter/LoRA release copy (publish after the release pipeline succeeds):
-
-- RU: «Настройте пространство под себя: перетаскивайте тонкий разделитель между холстом и промптом. Высота поля сохраняется в настройках. Каждую LoRA можно сбросить отдельно: очистить модель, вернуть вес к 1 и отключить слот».
-- EN: “Make the workspace your own: drag the thin divider between the canvas and prompt. The prompt height is saved with your settings. Reset each LoRA separately to clear its model, restore weight 1, and disable the slot.”
-
-Pending settings update: theme selection is available only in Settings. On first launch, select a supported system language or English as fallback; remember the choice for subsequent launches and settings backups. RU: тема меняется в настройках; язык системы определяется только при первом запуске, при отсутствии перевода используется английский, дальнейший выбор сохраняется.
-
-Pending preview fix: new application launches show the branded empty canvas; the latest generated images remain visible during the current app session, including navigation away and back. Persistent history remains available separately. RU: при новом запуске показывается заставка, последние картинки сохраняются в предпросмотре только до выхода из приложения; история сохраняется.
-
-Pending appearance fix: hover tooltip text uses explicit contrasting colors in both application themes. RU: исправлен контраст текста всплывающих подсказок в светлой и тёмной темах.
-
-
-## Google Drive sync copy — pending application release
-
-The current working copy updates privacy.html, security.html, terms.html, index.html, and script.js for the new Google Drive integration. Do not publish these changes until the associated app build and OAuth configuration are ready. They describe optional user-triggered settings/template sync, template previews, increasing save revisions (not app versions), drive.file scope, immutable revision files in a visible My Drive/Pikselvra AI folder, OS-keyring OAuth credentials, and local-only disconnect semantics. Each sync creates a new revision file; previous and concurrent versions are retained and never overwritten or deleted by the app. Cloud settings can contain third-party API credentials and paths. New saves default to AES-256-GCM with a shared extractable app key; optional password mode derives a private key locally with PBKDF2-HMAC-SHA256 (600,000 iterations). After successful sync, the password is saved per account in macOS Keychain / Windows Credential Manager and reused by native code on later launches; it is not returned to JavaScript. Users can turn encryption off. Existing copies, local data, and regular exports are unchanged. Source images, models, and generated output files are excluded. These statements must be checked against the final implementation before publication.
-
-
-Pending Google Drive result screen (publish with the integration release):
-- RU: «После синхронизации появляется отдельный анимированный экран: подтверждение с номером сохранения или понятная ошибка с кнопками повторной попытки и возврата. При синхронизации перед выходом успешный результат ненадолго показывается до закрытия приложения».
-- EN: “After syncing, a dedicated animated screen shows the save revision on success, or an actionable error with retry and return buttons. Sync-and-exit briefly displays success before closing the app.”
-Privacy/security/terms reviewed: this result-screen change introduces no additional data collection, transfer, permissions, or storage. Existing integration policy updates remain prepared for the same release.
-
-
-Pending cloud encryption UI (same unreleased integration):
-- RU: «Два переключателя: шифрование средствами приложения и свой пароль. Встроенный ключ доступен любой установке Pikselvra и может быть извлечён. Для своего пароля поле открывается вторым переключателем; после успешной синхронизации пароль сохраняется в системном хранилище, используется после перезапуска и не отправляется в Google. Неверный пароль отображается понятно и не приводит к применению нечитаемой копии».
-- EN: “Two controls select app encryption and an optional custom password. The shared app key is available to any Pikselvra installation and can be extracted. The second control opens the password field; passwords are saved to the system credential store after successful sync, reused after restart, and never sent to Google. Incorrect passwords produce an actionable error without applying an unreadable copy.”
-Privacy, security, and terms now describe the modes, file metadata, retained old copies, local plaintext settings/recovery scope and the unchanged legacy built-in-key export format, and password recovery limits.
-
-Mode switches and the exit reminder are included in manual settings exports; the password and Google OAuth credentials are excluded. Cloud sync keeps these device choices local. After a password-protected save for an account, that device rejects unprotected replacement copies while password mode remains selected.
-
-Password storage update: automatic per-account OS credential storage replaces session-only passwords. The UI shows saved status and “Forget on this device”; disconnect removes the saved password too. Incorrect input does not replace a saved password. OS storage failures are explicit, with no plaintext-file fallback. No additional Google permissions or cloud fields are introduced.
+The site artwork is an illustrative workflow concept. It must not be presented as an application screenshot. No private application code, credentials, or logs belong in this repository.
