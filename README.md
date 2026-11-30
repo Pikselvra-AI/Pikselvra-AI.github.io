@@ -10,7 +10,7 @@ The desktop application's source remains in the organization's private `app` rep
 ## Content
 
 - Russian and English copy; language selection follows the browser on first visit and can be changed using the language button.
-- Generation, reusable cascade blocks, processing, Civitai models, LAN hosts, and settings backups.
+- Generation, reusable cascade blocks, processing, selection of available checkpoints and LoRAs, LAN hosts, and settings backups.
 - Interactive workflow tabs, keyboard navigation, native FAQ disclosures, and responsive layouts.
 - Scroll reveals, gentle illustration motion, smooth workflow and FAQ transitions, and hover feedback. System reduced-motion preferences disable animation and preserve visible content.
 - Illustrative interface artwork built with CSS. It is labeled as a concept and is not presented as an application screenshot.
@@ -47,3 +47,9 @@ The site uses optional browser local storage solely to remember the selected lan
 ## Application changes
 
 Follow [AGENTS.md](AGENTS.md): update both site languages and relevant policies whenever user-facing application behavior changes. Verify browser navigation and publication; distinguish unreleased previews from published features.
+
+The site describes selecting models supplied by a connected engine. It does not promise an in-app Civitai discovery browser. Optional existing Civitai integration and its data handling remain documented in the privacy page.
+
+## Prepared for the next application release
+
+The local app preview now keeps the canvas and prompt visible in one desktop viewport, uses one settings scroll area, and remembers locations in internal template/folder windows. This is unreleased preview behavior: publish corresponding RU/EN feature notes only when that application build is released. The current website scope correction removes the built-in Civitai browser from marketing without claiming this preview is already downloadable.

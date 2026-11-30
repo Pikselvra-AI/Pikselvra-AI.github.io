@@ -16,10 +16,10 @@ const english = {
   'features.cascadeText': 'Named blocks, saved templates, and individual settings for each collection. Create independent blocks from a setup you already love.',
   'features.newBlock': 'New block from template', 'features.processTitle': 'Give your collection<br>its finishing touch.',
   'features.processText': 'Batch image descriptions, upscaling, and compression. Choose the stages you need and set rules for saving your files.',
-  'features.libraryTitle': 'Your favorite models.<br>Always within reach.', 'features.libraryText': 'Find and download Civitai models, organize your library, and manage prompt variants. Build your own collection of checkpoints and LoRAs.',
+  'features.libraryTitle': 'Your favorite models.<br>Always within reach.', 'features.libraryText': 'Choose available checkpoints and LoRAs from your connected engine, adjust their weights and prompt variants, and save combinations as generation templates.',
   'workflow.eyebrow': 'YOUR WORKFLOW. YOUR PACE.', 'workflow.title': 'Individual tools.<br>One shared workspace.',
   'workflow.intro': 'Start with one image or set up a batch. Choose a mode to explore an example workflow.',
-  'workflow.tabGenerate': 'Generation', 'workflow.tabProcess': 'Processing', 'workflow.tabLibrary': 'Library',
+  'workflow.tabGenerate': 'Generation', 'workflow.tabProcess': 'Processing', 'workflow.tabLibrary': 'Models',
   'control.eyebrow': 'A WORKSPACE THAT GOES FURTHER', 'control.title': 'Create here.<br>Compute there.',
   'control.description': 'Use this computer or connect PCs on your local network. Choose hosts for your blocks and follow task progress in the app.',
   'control.desktopTitle': 'Windows and macOS', 'control.desktopText': 'A desktop interface built with Tauri. On Mac, use Fooocus on another networked computer or an available API.',
@@ -34,7 +34,7 @@ const english = {
   'faq.q2': 'Does every workstation need a powerful computer?', 'faq.a2': 'Generation can run on a connected computer on your local network. The required engines and models must be available on that machine; the app on your workstation manages the tasks.',
   'faq.q3': 'How do cascades differ from regular generation?', 'faq.a3': 'In the regular mode, you work with a prompt and the settings for a task. Cascade sections let you configure several blocks for generation collections or folder processing, name them, and save their settings as templates.',
   'faq.q4': 'Can I move my settings to another computer?', 'faq.a4': 'Yes. Export your app settings and import the saved file on another computer. Local models, source images, and folder paths need to be prepared on the new computer separately.',
-  'faq.q5': 'Can I work offline?', 'faq.a5': 'A local or networked Fooocus instance can use already installed models without downloading new resources. Civitai searches and downloads, updates, and external APIs require access to their respective services.',
+  'faq.q5': 'Can I work offline?', 'faq.a5': 'A local or networked Fooocus instance can use already installed models without downloading new resources. New resource downloads, updates, and external APIs require access to their respective services.',
   'closing.title': 'More room<br>for your ideas.', 'closing.back': 'Back to the top', 'footer.tagline': 'Your idea. Your workflow.',
   'footer.note': 'An independent project. Fooocus and Civitai are separate projects and services.',
 };
@@ -43,12 +43,12 @@ const workflows = {
   ru: {
     generate: { kicker: 'TEXT TO IMAGE', title: 'Сначала — ваша идея.', description: 'Напишите промпт, выберите модель и стиль. Для серии используйте каскадные блоки с нужным количеством циклов, размерами и папкой результатов.', nodes: [['✎', 'Промпт', 'Текст или папка источников'], ['✦', 'Fooocus', 'Модель · LoRA · стиль'], ['▧', 'Ваша серия', 'Файлы в выбранной папке']] },
     process: { kicker: 'BATCH PROCESSING', title: 'Каждому кадру — внимание.', description: 'Выберите исходную папку и нужные этапы обработки: описание, повышение качества или сжатие. Настройте папку результатов и правила имён файлов.', nodes: [['▤', 'Папка', 'Исходные изображения'], ['◈', 'Обработка', 'Описание · качество · сжатие'], ['▧', 'Результаты', 'Сохранение по вашим правилам']] },
-    library: { kicker: 'MODELS & PROMPTS', title: 'Соберите свой инструментарий.', description: 'Находите модели на Civitai, загружайте нужные файлы и организуйте библиотеку. Выбирайте чекпоинты и LoRA для задач генерации.', nodes: [['◇', 'Civitai', 'Поиск и выбор моделей'], ['▤', 'Библиотека', 'Чекпоинты · LoRA · промпты'], ['✦', 'Генерация', 'Ваш набор моделей в работе']] },
+    library: { kicker: 'MODELS & PROMPTS', title: 'Соберите свой инструментарий.', description: 'Подключите движок, выберите доступный чекпоинт и добавьте LoRA с нужным весом. Сохраните сочетание моделей и промптов в шаблоне для следующих задач.', nodes: [['◇', 'Движок', 'Доступные чекпоинты и LoRA'], ['▤', 'Настройки', 'Модель · вес · промпт'], ['✦', 'Генерация', 'Ваш набор моделей в работе']] },
   },
   en: {
     generate: { kicker: 'TEXT TO IMAGE', title: 'Your idea comes first.', description: 'Write a prompt and choose a model and style. For a collection, use cascade blocks with the cycle count, dimensions, and output folder you need.', nodes: [['✎', 'Prompt', 'Text or a source folder'], ['✦', 'Fooocus', 'Model · LoRA · style'], ['▧', 'Your collection', 'Files in your chosen folder']] },
     process: { kicker: 'BATCH PROCESSING', title: 'Every image, considered.', description: 'Choose your source folder and processing stages: descriptions, upscaling, or compression. Set your output folder and file naming rules.', nodes: [['▤', 'Folder', 'Your source images'], ['◈', 'Processing', 'Describe · upscale · compress'], ['▧', 'Results', 'Saved with your own rules']] },
-    library: { kicker: 'MODELS & PROMPTS', title: 'Build your creative toolkit.', description: 'Discover models on Civitai, download the files you need, and organize your library. Choose checkpoints and LoRAs for your generation tasks.', nodes: [['◇', 'Civitai', 'Find and choose models'], ['▤', 'Library', 'Checkpoints · LoRAs · prompts'], ['✦', 'Generation', 'Your models, put to work']] },
+    library: { kicker: 'MODELS & PROMPTS', title: 'Build your creative toolkit.', description: 'Connect an engine, choose an available checkpoint, and add LoRAs with the weights you need. Save your models and prompts in a template for future tasks.', nodes: [['◇', 'Engine', 'Available checkpoints and LoRAs'], ['▤', 'Settings', 'Model · weight · prompt'], ['✦', 'Generation', 'Your models, put to work']] },
   },
 };
 
@@ -114,7 +114,7 @@ function renderLanguage() {
   document.title = language === 'en' ? 'Pikselvra AI — Your visual workflow, connected.' : 'Pikselvra AI — Студия ваших идей';
   document.querySelector('meta[name="description"]').content = language === 'en'
     ? 'Pikselvra AI — a desktop studio for Fooocus generation, reusable cascades, model libraries, and batch image processing.'
-    : 'Pikselvra AI — настольная студия генерации и каскадной обработки изображений с Fooocus, LoRA, Civitai и работой по локальной сети.';
+    : 'Pikselvra AI — настольная студия генерации и каскадной обработки изображений с Fooocus, LoRA и работой по локальной сети.';
   languageButton.textContent = language === 'ru' ? 'EN' : 'RU';
   languageButton.setAttribute('aria-label', language === 'ru' ? 'Switch to English' : 'Переключить на русский');
   document.querySelector('.desktop-nav').setAttribute('aria-label', language === 'ru' ? 'Главная навигация' : 'Main navigation');
