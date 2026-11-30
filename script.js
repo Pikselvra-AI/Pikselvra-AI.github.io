@@ -54,7 +54,7 @@ const workflows = {
 
 const localizedElements = Array.from(document.querySelectorAll('[data-i18n]'));
 const russian = Object.fromEntries(localizedElements.map(element => [element.dataset.i18n, element.innerHTML]));
-const languageButton = document.querySelector('.language-switch');
+const languageSelect = document.querySelector('.language-select');
 const tabs = Array.from(document.querySelectorAll('[data-mode]'));
 let language = 'ru';
 let activeMode = 'generate';
@@ -65,12 +65,7 @@ function animateElement(element, keyframes, options = {}) {
   element.getAnimations?.().forEach(animation => animation.cancel());
   return element.animate(keyframes, { duration: 360, easing: 'cubic-bezier(.22, 1, .36, 1)', ...options });
 }
-try {
-  const saved = localStorage.getItem('pikselvra-website-language');
-  language = saved === 'en' || saved === 'ru' ? saved : navigator.language.toLowerCase().startsWith('ru') ? 'ru' : 'en';
-} catch {
-  language = navigator.language.toLowerCase().startsWith('ru') ? 'ru' : 'en';
-}
+language = window.PikselvraLanguage.initial(Array.from(languageSelect.options, option => option.value));
 
 function renderWorkflow(mode, animate = false) {
   const panel = document.getElementById('workflow-panel');
@@ -115,8 +110,8 @@ function renderLanguage() {
   document.querySelector('meta[name="description"]').content = language === 'en'
     ? 'Pikselvra AI — a desktop studio for Fooocus generation, reusable cascades, model libraries, and batch image processing.'
     : 'Pikselvra AI — настольная студия генерации и каскадной обработки изображений с Fooocus, LoRA и работой по локальной сети.';
-  languageButton.textContent = language === 'ru' ? 'EN' : 'RU';
-  languageButton.setAttribute('aria-label', language === 'ru' ? 'Switch to English' : 'Переключить на русский');
+  languageSelect.value = language;
+  languageSelect.setAttribute('aria-label', language === 'ru' ? 'Язык' : 'Language');
   document.querySelector('.desktop-nav').setAttribute('aria-label', language === 'ru' ? 'Главная навигация' : 'Main navigation');
   document.querySelector('.hero-visual').setAttribute('aria-label', language === 'ru' ? 'Иллюстрация рабочего процесса' : 'Illustrative visual workflow preview');
   document.querySelector('.workflow-tabs').setAttribute('aria-label', language === 'ru' ? 'Режимы работы' : 'Workflow modes');
@@ -124,9 +119,9 @@ function renderLanguage() {
   renderWorkflow(activeMode);
 }
 
-languageButton.addEventListener('click', () => {
-  language = language === 'ru' ? 'en' : 'ru';
-  try { localStorage.setItem('pikselvra-website-language', language); } catch { /* Storage is optional. */ }
+languageSelect.addEventListener('change', () => {
+  language = languageSelect.value;
+  window.PikselvraLanguage.save(language);
   renderLanguage();
   animateElement(document.querySelector('.hero-copy'), [{ opacity: .3 }, { opacity: 1 }], { duration: 260 });
 });
