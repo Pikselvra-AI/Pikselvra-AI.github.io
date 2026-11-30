@@ -64,3 +64,5 @@ Pending splitter/LoRA release copy (publish after the release pipeline succeeds)
 Pending settings update: theme selection is available only in Settings. On first launch, select a supported system language or English as fallback; remember the choice for subsequent launches and settings backups. RU: тема меняется в настройках; язык системы определяется только при первом запуске, при отсутствии перевода используется английский, дальнейший выбор сохраняется.
 
 Pending preview fix: new application launches show the branded empty canvas; the latest generated images remain visible during the current app session, including navigation away and back. Persistent history remains available separately. RU: при новом запуске показывается заставка, последние картинки сохраняются в предпросмотре только до выхода из приложения; история сохраняется.
+
+Pending appearance fix: hover tooltip text uses explicit contrasting colors in both application themes. RU: исправлен контраст текста всплывающих подсказок в светлой и тёмной темах.
