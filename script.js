@@ -145,6 +145,12 @@ tabs.forEach((tab, index) => {
   });
 });
 
+russian['legal.privacy'] = 'Конфиденциальность';
+russian['legal.security'] = 'Безопасность';
+russian['legal.terms'] = 'Условия использования';
+english['legal.privacy'] = 'Privacy';
+english['legal.security'] = 'Security';
+english['legal.terms'] = 'Terms of use';
 renderLanguage();
 
 // Keep the vector mark if the optional shared organization avatar is unavailable.

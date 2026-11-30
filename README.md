@@ -30,7 +30,7 @@ This is the organization root GitHub Pages site. The repository name must be **`
 
 1. Enable **Settings → Pages → Source → GitHub Actions**.
 2. Push to `main`, or manually run the **Deploy website** workflow.
-3. The workflow publishes only `index.html`, `styles.css`, `script.js`, `.nojekyll`, and `assets/`.
+3. The workflow publishes the landing page, privacy/security/terms pages, their CSS and JavaScript, `.nojekyll`, and `assets/`.
 
 No secrets or package installation are required. The workflow uses GitHub's official Pages artifact and deployment actions.
 
@@ -43,3 +43,7 @@ When a public installer becomes available, update both languages and replace the
 ## Privacy
 
 The site uses optional browser local storage solely to remember the selected language. All other interactions run locally. GitHub Pages hosts the site under GitHub's service and privacy policies.
+
+## Application changes
+
+Follow [AGENTS.md](AGENTS.md): update both site languages and relevant policies whenever user-facing application behavior changes. Verify browser navigation and publication; distinguish unreleased previews from published features.

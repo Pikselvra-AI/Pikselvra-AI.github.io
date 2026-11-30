@@ -58,3 +58,21 @@
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .reveal { opacity: 1; translate: none; }
 }
+
+/* Keep decorative hero layers below the interactive header. */
+.site-header { position: relative; z-index: 10; }
+.hero-visual, .visual-orbit { pointer-events: none; }
+.policy-links { display:flex; flex-wrap:wrap; gap:12px 24px; padding-bottom:30px; color:var(--muted); font-size:.875rem; }
+.policy-links a:hover { color:var(--purple); }
+.document-page { max-width:850px; padding-block:64px 80px; }
+.document-page h1 { font-size:clamp(2.3rem,5vw,3.8rem); margin-bottom:18px; }
+.document-page h2 { font-size:1.5rem; letter-spacing:-.025em; margin:36px 0 14px; }
+.document-page p, .document-page li { color:var(--muted); line-height:1.85; }
+.document-page p + p { margin-top:14px; }
+.document-page ul { padding-left:24px; }
+.document-page a { color:var(--purple); text-decoration:underline; text-underline-offset:4px; }
+.document-meta { font-size:.875rem; margin-bottom:32px; }
+.document-languages { display:flex; gap:10px; margin-bottom:36px; }
+.document-languages button { background:transparent; color:var(--muted); border:1px solid var(--line); border-radius:8px; padding:8px 14px; cursor:pointer; }
+.document-languages button[aria-pressed="true"] { color:var(--purple); border-color:var(--purple); }
+[hidden] { display:none!important; }
