@@ -50,7 +50,7 @@ Follow [AGENTS.md](AGENTS.md): update both site languages and relevant policies 
 
 The site describes selecting models supplied by a connected engine. It does not promise an in-app Civitai discovery browser. Optional existing Civitai integration and its data handling remain documented in the privacy page.
 
-## Application information for v1.0.2
+## Application information for v1.0.3
 
 Publish this source after the associated application release succeeds. The RU/EN landing page, privacy, security, and terms describe manual Google Drive synchronization, template previews, save revisions, animated result screens, and cloud encryption.
 
@@ -62,3 +62,5 @@ Publish this source after the associated application release succeeds. The RU/EN
 - Google still receives file metadata. New encryption choices apply to new saves; old copies are unchanged. Forgetting a password does not delete cloud copies or revoke Google's OAuth grant.
 
 The site artwork is an illustrative workflow concept. It must not be presented as an application screenshot. No private application code, credentials, or logs belong in this repository.
+
+Release infrastructure: the Mac installer still targets Apple Silicon, but the workflow compiles it on a standard Intel Mac runner during hosted arm64 capacity shortages. The packaged executable architecture is verified before upload. This does not change supported platforms or public installation instructions.
