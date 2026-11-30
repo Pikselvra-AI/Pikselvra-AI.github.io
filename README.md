@@ -66,3 +66,8 @@ Pending settings update: theme selection is available only in Settings. On first
 Pending preview fix: new application launches show the branded empty canvas; the latest generated images remain visible during the current app session, including navigation away and back. Persistent history remains available separately. RU: при новом запуске показывается заставка, последние картинки сохраняются в предпросмотре только до выхода из приложения; история сохраняется.
 
 Pending appearance fix: hover tooltip text uses explicit contrasting colors in both application themes. RU: исправлен контраст текста всплывающих подсказок в светлой и тёмной темах.
+
+
+## Google Drive sync copy — pending application release
+
+The current working copy updates privacy.html, security.html, terms.html, index.html, and script.js for the new Google Drive integration. Do not publish these changes until the associated app build and OAuth configuration are ready. They describe optional user-triggered settings/template sync, template previews, increasing save revisions (not app versions), drive.file scope, immutable revision files in a visible My Drive/Pikselvra AI folder, OS-keyring OAuth credentials, and local-only disconnect semantics. Each sync creates a new revision file; previous and concurrent versions are retained and never overwritten or deleted by the app. Cloud settings JSON can contain third-party API credentials and paths and has no separate app-level encryption. Source images, models, and generated output files are excluded. These statements must be checked against the final implementation before publication.
