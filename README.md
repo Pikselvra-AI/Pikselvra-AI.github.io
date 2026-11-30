@@ -53,3 +53,5 @@ The site describes selecting models supplied by a connected engine. It does not 
 ## Prepared for the next application release
 
 The local app preview now keeps the canvas and prompt visible in one desktop viewport, uses one settings scroll area, and remembers locations in internal template/folder windows. This is unreleased preview behavior: publish corresponding RU/EN feature notes only when that application build is released. The current website scope correction removes the built-in Civitai browser from marketing without claiming this preview is already downloadable.
+
+Pending application release: show a persistent shutdown progress dialog while background engines stop; cleanup runs away from the UI thread. Closing to tray remains immediate and does not display a shutdown dialog. RU: при выходе показывается «Завершаем процессы…», остановка движков не блокирует интерфейс; сворачивание в трей не считается выходом.
