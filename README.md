@@ -60,3 +60,5 @@ Pending splitter/LoRA release copy (publish after the release pipeline succeeds)
 
 - RU: «Настройте пространство под себя: перетаскивайте тонкий разделитель между холстом и промптом. Высота поля сохраняется в настройках. Каждую LoRA можно сбросить отдельно: очистить модель, вернуть вес к 1 и отключить слот».
 - EN: “Make the workspace your own: drag the thin divider between the canvas and prompt. The prompt height is saved with your settings. Reset each LoRA separately to clear its model, restore weight 1, and disable the slot.”
+
+Pending settings update: theme selection is available only in Settings. On first launch, select a supported system language or English as fallback; remember the choice for subsequent launches and settings backups. RU: тема меняется в настройках; язык системы определяется только при первом запуске, при отсутствии перевода используется английский, дальнейший выбор сохраняется.
