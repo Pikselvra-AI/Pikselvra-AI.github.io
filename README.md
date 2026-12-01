@@ -52,7 +52,7 @@ The site describes selecting models supplied by a connected engine. It does not 
 
 ## Application information for v1.0.3
 
-Publish this source after the associated application release succeeds. The RU/EN landing page, privacy, security, and terms describe manual Google Drive synchronization, template previews, save revisions, animated result screens, and cloud encryption.
+Application v1.0.3 has been published successfully. The RU/EN landing page, privacy, security, and terms describe manual Google Drive synchronization, template previews, save revisions, animated result screens, and cloud encryption.
 
 - Sync is manual. Every save creates an immutable revision in the visible Pikselvra AI folder; previous and concurrent copies remain available.
 - App-key encryption is enabled by default. Its shared key is extractable; it does not provide user-exclusive confidentiality. Optional password encryption uses AES-256-GCM and PBKDF2-HMAC-SHA256 with 600,000 iterations.
