@@ -65,8 +65,10 @@ The site artwork is an illustrative workflow concept. It must not be presented a
 
 Release infrastructure: the Mac installer still targets Apple Silicon, but the workflow compiles it on a standard Intel Mac runner during hosted arm64 capacity shortages. The packaged executable architecture is verified before upload. This does not change supported platforms or public installation instructions.
 
-## Prepared sync-interface update (not published)
+## Connection interface in version 1.0.4 and upcoming transfers
 
-The FAQ and privacy/security pages distinguish the pending update from published installers. Prepared RU/EN copy covers the app-language OAuth completion page, truthful connection result after credential storage, real sync stages and transfer sizes when known, actionable errors, and expandable allowlisted diagnostic fields. The update also adds a validated pre-sync local recovery action and blocks synchronization after incomplete recovery. Sync remains manual; encryption modes and uploaded data are unchanged. Terms were reviewed: existing cloud-sync responsibilities and third-party availability wording remain applicable.
+Version 1.0.4 is now published and includes the app-language OAuth completion page, verified connection result, progress messages, and expandable safe diagnostics. The FAQ and pending privacy/security/terms sections describe the newer directional transfer format, which is not yet in published installers. The update also adds a validated pre-sync local recovery action and blocks synchronization after incomplete recovery. Sync remains manual; encryption modes and uploaded data are unchanged. Terms were reviewed: existing cloud-sync responsibilities and third-party availability wording remain applicable.
 
 Publish these prepared changes with the corresponding application release, then remove the pending-release qualifiers only after verifying the installers. The Pages workflow already includes all modified public files; no new public assets or routes were introduced.
+
+Prepared December 2 update (not released): explicit Send/Receive, per-section and per-template files, only changed files uploaded, strictly newer revision required for receiving, no timestamp/DAG merging. First format-2 send creates the new workspace without deleting legacy archives. Privacy, security, and terms reviewed and pending RU/EN copy added.
