@@ -65,10 +65,10 @@ The site artwork is an illustrative workflow concept. It must not be presented a
 
 Release infrastructure: the Mac installer still targets Apple Silicon, but the workflow compiles it on a standard Intel Mac runner during hosted arm64 capacity shortages. The packaged executable architecture is verified before upload. This does not change supported platforms or public installation instructions.
 
-## Connection interface in version 1.0.4 and upcoming transfers
+## Release 1.0.6
 
-Version 1.0.4 is now published and includes the app-language OAuth completion page, verified connection result, progress messages, and expandable safe diagnostics. The FAQ and pending privacy/security/terms sections describe the newer directional transfer format, which is not yet in published installers. The update also adds a validated pre-sync local recovery action and blocks synchronization after incomplete recovery. Sync remains manual; encryption modes and uploaded data are unchanged. Terms were reviewed: existing cloud-sync responsibilities and third-party availability wording remain applicable.
+The RU/EN landing FAQ, privacy/security and terms describe explicit Send and Receive, per-section settings and individual template files, changed-files-only uploads, and receiving only a strictly newer revision. Timestamp/DAG merging and template revival are removed. A first format-2 Send selects the new workspace without deleting legacy archives. A local recovery copy precedes replacement.
 
-Publish these prepared changes with the corresponding application release, then remove the pending-release qualifiers only after verifying the installers. The Pages workflow already includes all modified public files; no new public assets or routes were introduced.
+Version 1.0.6 corrects missing local Tauri ACL permissions for inspect/send/receive. CI checks the frontend commands, registered handlers, and main-window permissions together. The FAQ identifies the version 1.0.5 failure and directs users to the corrected installer. Google OAuth scopes, encryption modes, system credential storage, and the set of uploaded user data are unchanged by this permission fix.
 
-Prepared December 2 update (not released): explicit Send/Receive, per-section and per-template files, only changed files uploaded, strictly newer revision required for receiving, no timestamp/DAG merging. First format-2 send creates the new workspace without deleting legacy archives. Privacy, security, and terms reviewed and pending RU/EN copy added.
+The app-language callback and safe expandable diagnostics were introduced in version 1.0.4. The site still labels artwork as an illustration. The Pages workflow includes all public pages and assets. Publish the release documentation only after verifying the 1.0.6 installers and latest.json.
