@@ -44,6 +44,7 @@ const english = {
     'faq.q13': "Which computers are supported?",
     'faq.a13': "Windows x64 and Macs with Apple Silicon. Choose the installer for your computer.",
   'faq.q12': "How does Descriptions work?", 'faq.a12': "Choose a photo folder, remove unwanted words, and sort texts using your rules. Save results as TXT files or in the app library. Resume after stopping and select multiple computers for parallel processing. Save rules as templates, and view, download, or delete texts with confirmation. Source-photo deletion is off by default.",
+  'faq.q14': 'How do I compare LoRAs on my own images?', 'faq.a14': "In Settings \u2192 Integrations \u2192 Model comparison, add LoRA links and source images. Choose an installed checkpoint, quality, and image variation. Local Fooocus creates one result for each LoRA and source pair with shared settings. Results appear side by side with model links. Save model opens a prefilled dialog; after the selected LoRA is saved successfully, temporary comparison files are removed. Previously installed models stay in place.",
   'closing.title': 'More room<br>for your ideas.', 'closing.back': 'Back to the top', 'footer.tagline': 'Your idea. Your workflow.',
   'footer.note': 'An independent project. Fooocus and Civitai are separate projects and services.',
 };
