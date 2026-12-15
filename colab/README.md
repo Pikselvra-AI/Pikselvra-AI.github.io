@@ -1,0 +1,118 @@
+# Public Colab adapter
+
+This directory is intentionally public, standalone integration code. It contains
+no desktop application source, user models, OAuth credentials or saved tokens.
+Only `Pikselvra.ipynb`, `bootstrap.py` and `bridge.py` need publishing at
+`https://pikselvra-ai.github.io/colab/`.
+
+The notebook opens directly in Colab. The first executed cell asks for an optional
+Civitai token with `getpass`; the value is held in the running Python session and
+the bridge process environment, never inserted into notebook source or written
+to a credential file. The final cell prints a separate random connection token
+and HTTPS address. Do not save or share its outputs. The saved notebook has no
+outputs. Stopping the cell stops the owned server and tunnel. Rerunning while an
+owned port is occupied is rejected instead of starting duplicate GPU workers.
+
+## Runtime and protocol
+
+Bootstrap installs an isolated Python 3.10 environment, Torch 2.1.0 / torchvision
+0.16.0 CUDA 12.1 and the requirements of Fooocus-API commit
+`97e6216c70c5b5ee6a90098afa1543ee8defb33d`. That commit includes its Fooocus
+code directly under `repositories/Fooocus`; it is not a Git submodule. The upstream
+entrypoint may download required anime engine defaults during startup. There is
+no predefined list of user models. Selected missing models download on request.
+
+The bridge binds to loopback; a Cloudflare Quick Tunnel provides temporary HTTPS.
+Cloudflared 2026.12.0's Linux amd64 SHA256 was checked against the official GitHub
+release API on 2026-12-16:
+`55a73f40dfac9bee4a3bde83d8e8ff9364ba35816c4921adca949dc4fb9ba3ef`.
+Bootstrap verifies downloaded cloudflared and bridge bytes before use. The
+notebook verifies bootstrap bytes. Updates therefore require all three assets
+to be published together.
+
+Supported authenticated routes:
+
+- `GET /v1/health`, `GET /v1/specs`: session/protocol version, Fooocus capability,
+  busy flag and actual GPU/RAM information.
+- `POST /v1/jobs`: `generate` (default), `prepare-models`, `ensure-fooocus`.
+  Generation accepts public desktop `settings` and `models` payloads; text-to-image
+  and optional upscale preserve requested settings. Results are polled at
+  `GET /v1/jobs/{id}` and fetched from `/v1/jobs/{id}/images/{index}`.
+- `POST /v1/jobs/{id}/cancel`: cancels download or restarts the owned GPU worker
+  to ensure no prior generation continues before admitting another task.
+- `/v1/fooocus/*`: explicit allowlist of Fooocus ping/models/styles, asynchronous
+  generation/upscale, query-job, stop/control and synchronous image description.
+  Multipart images are supported. Output URLs stay `/files/...`; the native
+  desktop adapter adds the authenticated proxy prefix once.
+
+PixAI returns `501 CAPABILITY_UNAVAILABLE`, never silently uses another device.
+Immediate `/v1/discard` returns `501 DISCARD_UNSUPPORTED`; generated outputs are
+temporary and expire under the retention limits instead. Clients must treat this
+as an unsupported optional operation, rather than promising immediate erasure.
+
+## Resource and security limits
+
+One operation owns the GPU at a time, including descriptions. Startup checks GPU,
+available RAM and disk. Fooocus's normal memory manager handles typical cases;
+the T4-style profile with ample VRAM and limited RAM uses high-VRAM mode as
+recommended by upstream. Resident model allocations do not count as a second
+startup requirement on each request. Text-to-image OOM may retry once with the
+same seed/settings and an economical profile if sufficient system RAM exists.
+No resolution, refiner, LoRA or quality setting is silently dropped. This is a
+conservative admission policy, not a guarantee against OOM for arbitrary models.
+If upstream task state becomes unknown, the worker is stopped before the GPU
+lock is released. Rerun the notebook to reconnect. Generation timeout is 30 min;
+startup may take 20 min. Synchronous Fooocus description is limited by the 90 s
+upstream request timeout and may fail while models warm up. PixAI is unavailable.
+
+Every exposed route requires a constant-time compared Bearer token. Tokens are
+never accepted in URLs. No CORS access is enabled. Upstream Fooocus is reachable
+only over loopback. Only Civitai or public Hugging Face safetensors model links and
+their allowlisted signed storage redirects are accepted; every redirect is checked
+for HTTPS, public DNS and permitted origin. Civitai credentials are attached only
+to exact Civitai API origins and never to HF or object storage. Signed redirect
+queries are preserved byte for byte. Model writes use temporary files, validation
+and atomic rename; cancellation removes partial files. Relative subdirectories
+are checked against path traversal and symlink escape. URL image inputs, webhooks
+and arbitrary upstream model URL fetches are rejected; clients upload image bytes.
+
+HTTP request/image limit: 32 MiB. Model limit: 12 GiB; disk reserve: 3 GiB.
+Generation requests accept 1–32 sequential images, matching the desktop setting.
+Returned result sets: at most 256 MiB; oversized sets fail explicitly. Last four
+completed bridge jobs and temporary upstream outputs expire after an hour and
+under a 256 MiB output budget. Runtime model cache persists only for that Colab
+session and is limited by available disk. There is no cross-session cloud storage.
+Do not treat temporary outputs as a backup.
+
+Google processes notebook/runtime data, Cloudflare terminates tunnel TLS, and
+model hosts receive downloads. This is not end-to-end encryption through
+Cloudflare. Colab external web UI restrictions require an appropriate paid
+compute-unit balance. No anti-idle traffic or restriction bypass is implemented.
+Paid plans do not guarantee GPU allocation, unlimited runtime or model support.
+
+Primary references: [Colab FAQ](https://research.google.com/colaboratory/faq.html),
+[Fooocus Colab resources](https://github.com/lllyasviel/Fooocus#colab),
+[Fooocus-API](https://github.com/mrhan1993/Fooocus-API),
+[Cloudflare Quick Tunnels](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/),
+[verified cloudflared release](https://github.com/cloudflare/cloudflared/releases/tag/2026.12.0).
+
+## Validation and maintenance
+
+Run `python3 integrations/colab/refresh_notebook.py` after **any** bridge or
+bootstrap edit, then publish the three generated assets together. This refreshes
+both hashes and recreates an output-free notebook. Keep the public website copy
+byte-identical to these files.
+
+Install `requests` and `psutil` for local tests, then run:
+
+```sh
+python3 -m unittest discover -s integrations/colab/tests -v
+python3 -m py_compile integrations/colab/bridge.py integrations/colab/bootstrap.py
+```
+
+Tests use local HTTP servers with a mock Fooocus engine and mocked downloads;
+they cover protocol/auth/busy/results, traversal/SSRF, signed redirects, credential
+scoping, cancellation, resource profiles, worker failure handling and notebook
+hashes. They do not execute the notebook, install/run the real GPU engine or
+prove current Colab/CUDA/model compatibility. A real paid Colab GPU E2E smoke test
+is still required before describing this integration as verified in Colab.
