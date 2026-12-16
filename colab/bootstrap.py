@@ -17,13 +17,14 @@ import subprocess
 import sys
 import time
 import urllib.request
+import urllib.error
 
 API_COMMIT = "97e6216c70c5b5ee6a90098afa1543ee8defb33d"
 CLOUDFLARED_VERSION = "2026.12.0"
 CLOUDFLARED_SHA256 = "55a73f40dfac9bee4a3bde83d8e8ff9364ba35816c4921adca949dc4fb9ba3ef"
 PUBLIC_ROOT = "https://pikselvra-ai.github.io/colab/"
 # Updated together with bridge.py and the notebook; rejects a partial publication.
-BRIDGE_SHA256 = "72c4257e7a5d812aafe3e4dcacd2a5d1a8c76aa8becc09c08ebd7af8038558e5"
+BRIDGE_SHA256 = "016a0d014a541fcfbf44676688034298f6f76dfe5f3a86e8e7c8d50a6a3a9d4b"
 ROOT = Path("/content/pikselvra")
 
 
@@ -76,8 +77,9 @@ def wait_health(process, token, deadline, *, root=ROOT, secret_values=()):
             raise RuntimeError(f"Fooocus preparation stopped / Подготовка Fooocus остановлена (exit {exit_code}).\n{details}")
         try:
             with urllib.request.urlopen(request, timeout=5) as response:
-                if json.load(response).get("ok"):
-                    return
+                value = json.load(response)
+                if value.get("ok"):
+                    return value
         except (OSError, ValueError):
             pass
         time.sleep(2)
@@ -156,6 +158,51 @@ def start_tunnel(cloudflared, child, *, root=ROOT, secret_values=()):
     raise RuntimeError("TUNNEL_RATE_LIMITED")
 
 
+class NoTunnelRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        # Never forward the Bearer key to another address.
+        return None
+
+
+def wait_public_health(url, token, session_id, child, tunnel, deadline, *, root=ROOT, secret_values=()):
+    """An assigned hostname is not proof of a functioning public connection."""
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoTunnelRedirect())
+    request = urllib.request.Request(url + "/v1/health", headers={"Authorization": "Bearer " + token,
+                                                                 "Accept-Encoding": "identity"})
+    last_failure = "TUNNEL_CONNECTION_PENDING"
+    while time.monotonic() < deadline:
+        if child.poll() is not None or tunnel.poll() is not None:
+            raise RuntimeError("TUNNEL_STOPPED: The server or tunnel stopped before public readiness / Сервер или туннель остановился до проверки подключения.\n" +
+                               startup_diagnostics(root, (token, *secret_values), tunnel_only=True))
+        try:
+            with opener.open(request, timeout=min(5, max(.1, deadline - time.monotonic()))) as response:
+                raw = response.read(65537)
+                if len(raw) > 65536:
+                    raise ValueError("health response too large")
+                value = json.loads(raw)
+                if not isinstance(value, dict):
+                    raise ValueError("invalid health response")
+                if value.get("sessionId") != session_id:
+                    raise RuntimeError("TUNNEL_SESSION_MISMATCH: The HTTPS address returned another server / HTTPS-адрес ответил от другой сессии.")
+                if value.get("ok") is True and value.get("protocolVersion") == 1:
+                    return
+                last_failure = "TUNNEL_SERVER_NOT_READY"
+        except urllib.error.HTTPError as error:
+            status = error.code
+            error.close()
+            if status in (401, 403):
+                raise RuntimeError(f"TUNNEL_AUTH_FAILED: Public health returned HTTP {status} / Проверка HTTPS-подключения вернула HTTP {status}.") from None
+            if 300 <= status < 400:
+                raise RuntimeError("TUNNEL_REDIRECT_REJECTED: Public endpoint requested a redirect / Публичный адрес запросил перенаправление.") from None
+            last_failure = f"HTTP {status}"
+        except (OSError, ValueError):
+            last_failure = "TUNNEL_UNREACHABLE"
+        time.sleep(min(2, max(0, deadline - time.monotonic())))
+    raise RuntimeError(f"TUNNEL_PUBLIC_UNREACHABLE: Public HTTPS connection was not ready within 120 seconds ({last_failure}). "
+                       "The notebook has not advertised readiness. / Публичное HTTPS-подключение не стало доступно за 120 секунд; готовность не подтверждена.\n" +
+                       startup_diagnostics(root, (token, *secret_values), tunnel_only=True))
+
+
 def main(civitai_token=""):
     ROOT.mkdir(parents=True, exist_ok=True)
     for port in (7866, 8888):
@@ -216,13 +263,16 @@ def main(civitai_token=""):
         log.close()
     atexit.register(cleanup)
     try:
-        wait_health(child, token, time.monotonic() + 1500, root=ROOT, secret_values=(civitai_token,))
+        local_health = wait_health(child, token, time.monotonic() + 1500, root=ROOT, secret_values=(civitai_token,))
         print("4/5 · Opening a temporary HTTPS connection", flush=True)
         cloudflared = ROOT / "cloudflared"
         download(f"https://github.com/cloudflare/cloudflared/releases/download/{CLOUDFLARED_VERSION}/cloudflared-linux-amd64", cloudflared, CLOUDFLARED_SHA256)
         cloudflared.chmod(0o700)
         tunnel, tunnel_stream, url = start_tunnel(cloudflared, child, root=ROOT, secret_values=(token, civitai_token))
-        print("5/5 · Ready. Copy these two fields into Pikselvra AI → Google Colab.")
+        print("4/5 · Verifying the public HTTPS connection / Проверяем доступность через HTTPS", flush=True)
+        wait_public_health(url, token, local_health["sessionId"], child, tunnel, time.monotonic() + 120,
+                           root=ROOT, secret_values=(civitai_token,))
+        print("5/5 · Ready. Public HTTPS verified. Copy these two fields into Pikselvra AI → Google Colab.")
         print("Server URL:", url)
         print("Connection token:", token)
         print("Keep this cell running. Stop it to disconnect. Do not share the token or save notebook outputs.")

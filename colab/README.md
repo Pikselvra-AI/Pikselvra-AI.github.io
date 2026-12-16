@@ -174,3 +174,14 @@ these diagnostic lines. The desktop error includes its public build revision,
 app version and safe transport counters. Submitted-task recovery keeps the task
 ID/settings only in memory and continues the same task after a transient polling
 failure; it does not automatically submit a replacement generation.
+
+Readiness now requires an authenticated public HTTPS health request matching the
+local session and protocol, not merely a hostname printed by cloudflared. The
+bootstrap allows up to 120 seconds for DNS/gateway propagation and never follows
+a redirect with the connection key. Failure cleans up owned processes and shows
+a fixed code plus redacted tunnel diagnostics. A public GET / landing page gives
+RU/EN connection instructions only; API routes still require Bearer auth. The
+root page exposes no readiness/session/specs/job information or credentials.
+Connection-dialog errors preserve safe codes/counters instead of replacing all
+failures with a generic connection hint. The notebook-side readiness check and
+landing page do not require a desktop rebuild; richer dialog errors do.

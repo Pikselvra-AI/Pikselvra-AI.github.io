@@ -725,6 +725,48 @@ class Bridge:
                 self.work.release()
 
 
+def landing_page(accept_language=""):
+    """Public static help only. No worker state, credentials or runtime URLs."""
+    preferences = []
+    for index, entry in enumerate(accept_language[:512].split(",")):
+        parts = entry.strip().split(";")
+        tag = parts[0].strip().lower().split("-")[0]
+        quality = 1.0
+        try:
+            for parameter in parts[1:]:
+                if parameter.strip().startswith("q="):
+                    quality = float(parameter.strip()[2:])
+        except ValueError:
+            continue
+        if 0 < quality <= 1:
+            preferences.append((quality, -index, tag))
+    language = "ru" if preferences and max(preferences)[2] == "ru" else "en"
+    text = {
+        "ru": ("Сервер доступен", "Вернитесь в Pikselvra AI", "Это адрес API для приложения. Генерация запускается в Pikselvra AI, а эта вкладка помогает проверить, что сервер отвечает.",
+               "Как подключиться", "В запущенном блокноте Colab скопируйте адрес сервера и ключ подключения.",
+               "В Pikselvra AI откройте список компьютеров и выберите Google Colab.",
+               "Вставьте адрес и ключ в окно подключения. Оставьте ячейку блокнота запущенной.",
+               "Ключ вводится только в приложении. На этой странице вводить ничего не нужно.", "Подключение через Google Colab"),
+        "en": ("Server reachable", "Return to Pikselvra AI", "This is an API address for the app. Start generation in Pikselvra AI; this browser page confirms that the server responds.",
+               "How to connect", "Copy the server address and connection key from your running Colab notebook.",
+               "In Pikselvra AI, open the computer picker and choose Google Colab.",
+               "Paste the address and key into the connection dialog. Keep the notebook cell running.",
+               "Enter the key only in the app. There is nothing to enter on this page.", "Google Colab connection"),
+    }[language]
+    badge, title, description, steps, first, second, third, note, footer = text
+    return f"""<!doctype html>
+<html lang="{language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pikselvra AI · Google Colab</title><style>
+*{{box-sizing:border-box}}html{{color-scheme:dark}}body{{margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center;padding:32px 20px;background:radial-gradient(ellipse at 18% 0%,#292039 0,transparent 58%),#101014;color:#f2eff8;font:16px/1.6 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}}
+main{{width:min(100%,600px);padding:38px;border:1px solid #37313f;border-radius:28px;background:#1a1921;box-shadow:0 24px 80px #0004}}
+.brand{{display:flex;align-items:center;gap:12px;font-weight:650;letter-spacing:-.02em}}.logo{{display:grid;place-items:center;width:42px;height:42px;background:#302542;border-radius:13px;color:#cbb6ff;font-size:23px}}.badge{{display:inline-flex;align-items:center;gap:8px;margin-top:30px;padding:5px 11px;border:1px solid #395346;border-radius:99px;background:#23332c;color:#b8e3c8;font-size:13px}}.dot{{width:6px;height:6px;border-radius:50%;background:#a9dfbf}}
+h1{{font-size:clamp(25px,5vw,34px);line-height:1.2;letter-spacing:-.035em;margin:19px 0 14px}}p{{color:#aba5b8;margin:0}}h2{{font-size:14px;margin:27px 0 13px;color:#d9d3e4}}ol{{list-style:none;padding:0;margin:0;display:grid;gap:14px;counter-reset:step}}li{{counter-increment:step;display:flex;align-items:flex-start;gap:12px;color:#d8d2e0;font-size:14px}}li:before{{content:counter(step);flex:0 0 26px;height:26px;display:grid;place-items:center;border-radius:8px;background:#30283d;color:#cdb5ff;font-size:12px}}.note{{margin-top:27px;padding-top:20px;border-top:1px solid #322d3b;font-size:13px}}footer{{margin-top:22px;color:#81798e;font-size:12px}}@media(max-width:480px){{body{{padding:16px}}main{{padding:25px;border-radius:22px}}}}
+</style></head><body><main><div class="brand"><span class="logo" aria-hidden="true">P</span>Pikselvra AI</div>
+<div class="badge"><span class="dot" aria-hidden="true"></span>{badge}</div><h1>{title}</h1><p>{description}</p>
+<h2>{steps}</h2><ol><li>{first}</li><li>{second}</li><li>{third}</li></ol><p class="note">{note}</p><footer>{footer}</footer>
+</main></body></html>""".encode("utf-8")
+
+
 def handler_for(bridge: Bridge):
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -826,6 +868,13 @@ def handler_for(bridge: Bridge):
 
         def dispatch(self, method):
             self.connection.settimeout(30)
+            # Exact root GET is static help only; every API request still passes
+            # the Bearer gate, including public-looking health and file routes.
+            if method == "GET" and self.path == "/":
+                self.reply(200, landing_page(self.headers.get("Accept-Language", "")), "text/html; charset=utf-8", {
+                    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
+                    "Referrer-Policy": "no-referrer"})
+                return
             if not hmac.compare_digest(self.headers.get("Authorization", ""), "Bearer " + bridge.token):
                 self.reply(401, {"error": "UNAUTHORIZED"})
                 return
