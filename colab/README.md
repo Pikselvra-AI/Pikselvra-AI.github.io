@@ -88,6 +88,23 @@ are checked against path traversal and symlink escape. URL image inputs, webhook
 and arbitrary upstream model URL fetches are rejected; clients upload image bytes.
 
 HTTP request/image limit: 32 MiB. Model limit: 12 GiB; disk reserve: 3 GiB.
+Image downloads support authenticated single HTTP byte ranges on both job-result
+and Fooocus file routes. Each response includes `Accept-Ranges: bytes` and a quoted
+SHA256 `ETag` of the complete original bytes. Valid ranges return 206 with exact
+`Content-Range`; invalid, unsatisfiable or multiple ranges return 416 with
+`Content-Range: bytes */size`. A missing Range returns the full 200 response.
+An `If-Range` ETag mismatch also returns the complete 200 response. Clients may
+reassemble 256 KiB chunks and verify the full SHA256 without regenerating the
+image. Every chunk requires the Bearer header. Proxy images are read from the
+owned `outputs/files` tree directly, preserving the original encoded file;
+there is no quality change or re-encoding. Request reads use a 30 s socket timeout;
+response writes use 64 KiB chunks and a 120 s total deadline. Socket writes never
+hold the job-registry lock, so polling and cancellation remain available during
+a stalled download. A cancellation request on an already completed job does not
+erase or change its result bytes. Existing retention/size limits still apply.
+Body-write failures emit only expected byte count, completed local write byte
+count and exception class to the bridge log. These counters do not prove remote
+receipt. Request URLs, headers, prompts, tokens and raw exception text are omitted.
 Generation requests accept 1–32 sequential images, matching the desktop setting.
 Returned result sets: at most 256 MiB; oversized sets fail explicitly. Last four
 completed bridge jobs and temporary upstream outputs expire after an hour and

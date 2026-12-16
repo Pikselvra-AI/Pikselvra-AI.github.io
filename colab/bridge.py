@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import base64
 import hmac
+import hashlib
 import ipaddress
 import json
 import os
@@ -727,20 +728,71 @@ def handler_for(bridge: Bridge):
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
 
+        def setup(self):
+            super().setup()
+            self.connection.settimeout(30)
+
         def log_message(self, *_):
             pass  # Avoid access logs containing user prompts or tokens.
 
-        def reply(self, status, data, mime="application/json"):
+        def reply(self, status, data, mime="application/json", extra_headers=None):
             raw = json.dumps(data).encode() if mime == "application/json" else data
+            self.connection.settimeout(120)
             self.send_response(status)
             self.send_header("Content-Type", mime)
             self.send_header("Content-Length", str(len(raw)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Connection", "close")
+            for name, value in (extra_headers or {}).items():
+                self.send_header(name, value)
             self.end_headers()
-            self.wfile.write(raw)
+            deadline = time.monotonic() + 120
+            view = memoryview(raw)
+            written = 0
+            try:
+                for offset in range(0, len(view), 65536):
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        raise TimeoutError("Response write deadline exceeded")
+                    self.connection.settimeout(remaining)
+                    chunk = view[offset:offset + 65536]
+                    self.wfile.write(chunk)
+                    written += len(chunk)
+            except (OSError, TimeoutError) as error:
+                # Count only fully acknowledged local writes, not remote receipt.
+                # Never log exception strings, request URLs, headers or content.
+                print(f"response_write_failed expected_bytes={len(raw)} completed_write_bytes={written} exception_class={type(error).__name__}", file=sys.stderr, flush=True)
+                raise
             self.close_connection = True
+
+        def reply_image(self, image, mime):
+            # Immutable byte snapshot: no resizing, conversion, or re-encoding.
+            size = len(image)
+            etag = '"' + hashlib.sha256(image).hexdigest() + '"'
+            headers = {"Accept-Ranges": "bytes", "ETag": etag}
+            requested = self.headers.get("Range")
+            if not requested or (self.headers.get("If-Range") and self.headers["If-Range"] != etag):
+                self.reply(200, image, mime, headers)
+                return
+            match = re.fullmatch(r"bytes=(\d*)-(\d*)", requested)
+            if len(requested) > 256 or not match or not any(match.groups()) or size == 0:
+                self.reply(416, b"", mime, {**headers, "Content-Range": f"bytes */{size}"})
+                return
+            first, last = match.groups()
+            if first:
+                start = int(first)
+                end = min(int(last), size - 1) if last else size - 1
+            else:
+                suffix = int(last)
+                start, end = max(0, size - suffix), size - 1
+                if suffix == 0:
+                    start = size
+            if start >= size or end < start:
+                self.reply(416, b"", mime, {**headers, "Content-Range": f"bytes */{size}"})
+                return
+            self.reply(206, image[start:end + 1], mime,
+                       {**headers, "Content-Range": f"bytes {start}-{end}/{size}"})
 
         def do_GET(self):
             self.dispatch("GET")
@@ -766,6 +818,24 @@ def handler_for(bridge: Bridge):
                 if unquote(path) != path or ".." in path or "\\" in path:
                     raise BridgeError("PATH_INVALID")
                 if path.startswith("/v1/fooocus/"):
+                    file_path = path[len("/v1/fooocus"):]
+                    if method == "GET" and file_path.startswith("/files/"):
+                        if not FILE_PATH.fullmatch(file_path):
+                            raise BridgeError("NOT_FOUND", status=404)
+                        checked = bridge.output_path(file_path)
+                        root = (bridge.backend.root / "outputs" / "files").resolve()
+                        target = root / checked[len("/files/"):]
+                        if not target.resolve().is_relative_to(root) or target.is_symlink():
+                            raise BridgeError("RESULT_URL_INVALID", status=400)
+                        try:
+                            with target.open("rb") as handle:
+                                image = handle.read(MAX_IMAGE + 1)
+                        except FileNotFoundError:
+                            raise BridgeError("IMAGE_NOT_FOUND", status=404) from None
+                        if len(image) > MAX_IMAGE:
+                            raise BridgeError("IMAGE_TOO_LARGE", status=413)
+                        self.reply_image(image, "image/" + ("jpeg" if target.suffix.lower() in (".jpg", ".jpeg") else target.suffix[1:].lower()))
+                        return
                     code, mime, raw = bridge.proxy(method, self.path[len("/v1/fooocus"):], body, self.headers.get("Content-Type", ""))
                     self.reply(code, raw, mime if mime != "application/json" else "application/json; charset=utf-8")
                 elif method == "GET" and path == "/v1/health":
@@ -785,19 +855,25 @@ def handler_for(bridge: Bridge):
                         if not job:
                             raise BridgeError("JOB_NOT_FOUND", status=404)
                         if method == "GET" and len(parts) == 4:
-                            self.reply(200, job.view())
+                            response = (200, job.view(), "application/json")
                         elif method == "GET" and len(parts) == 6 and parts[4] == "images" and parts[5].isdigit():
                             index = int(parts[5])
                             if index >= len(job.images):
                                 raise BridgeError("IMAGE_NOT_FOUND", status=404)
                             image = job.images[index]
                             mime = "image/png" if image.startswith(b"\x89PNG") else "image/webp" if image.startswith(b"RIFF") else "image/jpeg"
-                            self.reply(200, image, mime)
+                            response = (200, image, mime)
                         elif method == "POST" and len(parts) == 5 and parts[4] == "cancel":
                             job.cancel.set()
-                            self.reply(200, {"ok": True})
+                            response = (200, {"ok": True}, "application/json")
                         else:
                             raise BridgeError("NOT_FOUND", status=404)
+                    # The immutable byte reference survives retention cleanup;
+                    # socket backpressure must not block polling/cancellation.
+                    if response[2].startswith("image/"):
+                        self.reply_image(response[1], response[2])
+                    else:
+                        self.reply(*response)
                 elif path in ("/v1/describe", "/v1/describe-batch", "/v1/describe-cancel"):
                     raise BridgeError("CAPABILITY_UNAVAILABLE", "PixAI is not installed on this Colab server. Select Fooocus or another computer.", 501)
                 elif method == "POST" and path == "/v1/discard":
