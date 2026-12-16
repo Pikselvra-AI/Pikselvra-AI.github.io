@@ -36,6 +36,7 @@ ADAPTER_REVISION = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()[:12]
 ENGINE_COMMIT = "97e6216c70c5b5ee6a90098afa1543ee8defb33d"
 MAX_BODY = 32 * 1024 * 1024
 MAX_IMAGE = 32 * 1024 * 1024
+MAX_JSON_IMAGE_CHUNK = 1024 * 1024
 MAX_MODEL = 12 * 1024**3
 DISK_RESERVE = 3 * 1024**3
 RESULT_BUDGET = 256 * 1024**2
@@ -829,10 +830,10 @@ def handler_for(bridge: Bridge):
                     start, length = int(query["offset"][0]), int(query["length"][0])
                 except ValueError:
                     raise BridgeError("IMAGE_CHUNK_INVALID") from None
-                if start < 0 or start >= size or not 1 <= length <= 65536:
+                if start < 0 or start >= size or not 1 <= length <= MAX_JSON_IMAGE_CHUNK:
                     raise BridgeError("IMAGE_CHUNK_INVALID")
                 chunk = image[start:start + length]
-                self.reply(200, {"offset": start, "total": size, "sha256": etag[1:-1],
+                self.reply(200, {"offset": start, "total": size, "maxChunkBytes": MAX_JSON_IMAGE_CHUNK, "sha256": etag[1:-1],
                                  "contentType": mime, "data": base64.b64encode(chunk).decode("ascii")},
                            diagnostic=f"route=image transport=json offset={start} total={size}" if start == 0 or start + len(chunk) == size else None)
                 return

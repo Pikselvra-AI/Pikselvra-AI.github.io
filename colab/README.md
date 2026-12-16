@@ -145,7 +145,7 @@ hashes. They do not execute the notebook, install/run the real GPU engine or
 prove current Colab/CUDA/model compatibility. A real paid Colab GPU E2E smoke test
 is still required before describing this integration as verified in Colab.
 
-Image delivery uses authenticated 64 KiB base64 JSON envelopes with original-byte
+Image delivery starts with an authenticated 64 KiB base64 JSON envelope and negotiates up to 1 MiB per later envelope, with original-byte
 offsets, total length and SHA256. This avoids dependence on intermediary binary
 response handling and does not change the image format or quality. Each chunk
 requires the same Bearer credential. Original binary ranges remain supported for
@@ -185,3 +185,11 @@ root page exposes no readiness/session/specs/job information or credentials.
 Connection-dialog errors preserve safe codes/counters instead of replacing all
 failures with a generic connection hint. The notebook-side readiness check and
 landing page do not require a desktop rebuild; richer dialog errors do.
+
+The desktop reuses one credential-free HTTP client/connection pool for a runtime
+session; Bearer auth is attached separately to each request. Registering a new
+session/tunnel creates a new pool. Transfer deadlines remain bounded and are not
+reset for each chunk. Negotiation keeps compatibility with 64 KiB-only adapters.
+Safe timeout diagnostics identify connect/headers/body, elapsed milliseconds,
+validated byte offset and total size when known. A fast connect timeout is not
+evidence that the overall transfer deadline expired.
