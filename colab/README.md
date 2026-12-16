@@ -164,3 +164,13 @@ startup errors fail immediately with a bounded, redacted tunnel-log tail. A
 failure cleans up owned processes; no automatic runtime reset, alternate identity
 or limit bypass is attempted. This bootstrap-only change needs a fresh notebook,
 not another desktop app rebuild.
+
+Delivery diagnostics print the public adapter-source revision at startup and
+include it in authenticated health responses. Terminal job-status responses and
+first/final image chunks log local write start/completion with fixed labels and
+numeric counters. A completed local write does not prove receipt by the desktop.
+Tokens, URLs, job IDs, prompts, image contents and image hashes are excluded from
+these diagnostic lines. The desktop error includes its public build revision,
+app version and safe transport counters. Submitted-task recovery keeps the task
+ID/settings only in memory and continues the same task after a transient polling
+failure; it does not automatically submit a replacement generation.

@@ -32,6 +32,7 @@ from urllib.parse import parse_qs, unquote, urljoin, urlsplit, urlunsplit
 import psutil
 import requests
 
+ADAPTER_REVISION = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()[:12]
 ENGINE_COMMIT = "97e6216c70c5b5ee6a90098afa1543ee8defb33d"
 MAX_BODY = 32 * 1024 * 1024
 MAX_IMAGE = 32 * 1024 * 1024
@@ -405,7 +406,7 @@ class Bridge:
 
     def health(self):
         return {"ok": self.backend.ready, "id": self.session, "sessionId": self.session, "protocolVersion": 1,
-                "name": "Google Colab", "capabilities": ["fooocus"], "busy": self.work.locked(),
+                "adapterRevision": ADAPTER_REVISION, "name": "Google Colab", "capabilities": ["fooocus"], "busy": self.work.locked(),
                 "allowModelDownload": True, "memoryProfile": self.backend.profile,
                 "limitations": ["No PixAI", "Civitai or public Hugging Face safetensors downloads", "One active operation", "Temporary runtime storage"]}
 
@@ -735,8 +736,10 @@ def handler_for(bridge: Bridge):
         def log_message(self, *_):
             pass  # Avoid access logs containing user prompts or tokens.
 
-        def reply(self, status, data, mime="application/json", extra_headers=None):
+        def reply(self, status, data, mime="application/json", extra_headers=None, *, diagnostic=None):
             raw = json.dumps(data).encode() if mime == "application/json" else data
+            if diagnostic:
+                print(f"delivery_start {diagnostic} status={status} body_bytes={len(raw)}", file=sys.stderr, flush=True)
             self.connection.settimeout(120)
             self.send_response(status)
             self.send_header("Content-Type", mime)
@@ -765,6 +768,9 @@ def handler_for(bridge: Bridge):
                 print(f"response_write_failed expected_bytes={len(raw)} completed_write_bytes={written} exception_class={type(error).__name__}", file=sys.stderr, flush=True)
                 raise
             self.close_connection = True
+            if diagnostic:
+                # This confirms local socket writes, not remote client receipt.
+                print(f"delivery_complete {diagnostic} status={status} body_bytes={written}", file=sys.stderr, flush=True)
 
         def reply_image(self, image, mime):
             # Immutable byte snapshot: no resizing, conversion, or re-encoding.
@@ -785,11 +791,12 @@ def handler_for(bridge: Bridge):
                     raise BridgeError("IMAGE_CHUNK_INVALID")
                 chunk = image[start:start + length]
                 self.reply(200, {"offset": start, "total": size, "sha256": etag[1:-1],
-                                 "contentType": mime, "data": base64.b64encode(chunk).decode("ascii")})
+                                 "contentType": mime, "data": base64.b64encode(chunk).decode("ascii")},
+                           diagnostic=f"route=image transport=json offset={start} total={size}" if start == 0 or start + len(chunk) == size else None)
                 return
             requested = self.headers.get("Range")
             if not requested or (self.headers.get("If-Range") and self.headers["If-Range"] != etag):
-                self.reply(200, image, mime, headers)
+                self.reply(200, image, mime, headers, diagnostic=f"route=image transport=binary offset=0 total={size}")
                 return
             match = re.fullmatch(r"bytes=(\d*)-(\d*)", requested)
             if len(requested) > 256 or not match or not any(match.groups()) or size == 0:
@@ -808,7 +815,8 @@ def handler_for(bridge: Bridge):
                 self.reply(416, b"", mime, {**headers, "Content-Range": f"bytes */{size}"})
                 return
             self.reply(206, image[start:end + 1], mime,
-                       {**headers, "Content-Range": f"bytes {start}-{end}/{size}"})
+                       {**headers, "Content-Range": f"bytes {start}-{end}/{size}"},
+                       diagnostic=f"route=image transport=range offset={start} total={size}" if start == 0 or end + 1 == size else None)
 
         def do_GET(self):
             self.dispatch("GET")
@@ -889,7 +897,9 @@ def handler_for(bridge: Bridge):
                     if response[2].startswith("image/"):
                         self.reply_image(response[1], response[2])
                     else:
-                        self.reply(*response)
+                        terminal = response[1].get("status") if isinstance(response[1], dict) else None
+                        diagnostic = f"route=job-status result={terminal}" if terminal in ("done", "error", "cancelled") else None
+                        self.reply(*response, diagnostic=diagnostic)
                 elif path in ("/v1/describe", "/v1/describe-batch", "/v1/describe-cancel"):
                     raise BridgeError("CAPABILITY_UNAVAILABLE", "PixAI is not installed on this Colab server. Select Fooocus or another computer.", 501)
                 elif method == "POST" and path == "/v1/discard":
@@ -920,6 +930,7 @@ def main():
     def terminate(_signal, _frame):
         raise SystemExit(0)
     signal.signal(signal.SIGTERM, terminate)
+    print(f"Bridge adapter revision={ADAPTER_REVISION}", flush=True)
     try:
         backend.start()
         server = ThreadingHTTPServer(("127.0.0.1", args.port), handler_for(bridge))
