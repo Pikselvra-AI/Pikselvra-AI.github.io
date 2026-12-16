@@ -771,6 +771,22 @@ def handler_for(bridge: Bridge):
             size = len(image)
             etag = '"' + hashlib.sha256(image).hexdigest() + '"'
             headers = {"Accept-Ranges": "bytes", "ETag": etag}
+            query = parse_qs(urlsplit(self.path).query, keep_blank_values=True)
+            if query.get("encoding") == ["base64"]:
+                # Small JSON bodies take the same transport path as working status
+                # requests. Offsets refer to original bytes, never re-encoded images.
+                if set(query) != {"encoding", "offset", "length"} or any(len(v) != 1 for v in query.values()):
+                    raise BridgeError("IMAGE_CHUNK_INVALID")
+                try:
+                    start, length = int(query["offset"][0]), int(query["length"][0])
+                except ValueError:
+                    raise BridgeError("IMAGE_CHUNK_INVALID") from None
+                if start < 0 or start >= size or not 1 <= length <= 65536:
+                    raise BridgeError("IMAGE_CHUNK_INVALID")
+                chunk = image[start:start + length]
+                self.reply(200, {"offset": start, "total": size, "sha256": etag[1:-1],
+                                 "contentType": mime, "data": base64.b64encode(chunk).decode("ascii")})
+                return
             requested = self.headers.get("Range")
             if not requested or (self.headers.get("If-Range") and self.headers["If-Range"] != etag):
                 self.reply(200, image, mime, headers)

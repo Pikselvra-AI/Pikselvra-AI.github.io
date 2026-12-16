@@ -144,3 +144,13 @@ scoping, cancellation, resource profiles, worker failure handling and notebook
 hashes. They do not execute the notebook, install/run the real GPU engine or
 prove current Colab/CUDA/model compatibility. A real paid Colab GPU E2E smoke test
 is still required before describing this integration as verified in Colab.
+
+Image delivery uses authenticated 64 KiB base64 JSON envelopes with original-byte
+offsets, total length and SHA256. This avoids dependence on intermediary binary
+response handling and does not change the image format or quality. Each chunk
+requires the same Bearer credential. Original binary ranges remain supported for
+older applications. The app preserves only whitelisted numeric transfer counters
+and fixed stage/error names in diagnostics; prompts, connection URLs and tokens
+are not included. The JSON client path requires rebuilding the desktop app as
+well as opening the refreshed notebook. Updating the notebook alone does not
+update an installed app.
