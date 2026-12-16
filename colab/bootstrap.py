@@ -7,12 +7,14 @@ from __future__ import annotations
 
 import atexit
 import hashlib
+import http.client
 import json
 import os
 from pathlib import Path
 import re
 import secrets
 import socket
+import ssl
 import subprocess
 import sys
 import time
@@ -164,9 +166,47 @@ class NoTunnelRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
+class PublicHealthUnavailable(RuntimeError):
+    """The notebook's network path failed; the desktop must check independently."""
+
+
+def network_failure(error):
+    reason = error.reason if isinstance(error, urllib.error.URLError) else error
+    if isinstance(reason, socket.gaierror):
+        return f"TUNNEL_DNS_FAILED dnsCode={reason.errno}"
+    if isinstance(reason, ssl.SSLCertVerificationError):
+        return f"TUNNEL_TLS_VERIFY_FAILED verifyCode={getattr(reason, 'verify_code', 0)}"
+    if isinstance(reason, ssl.SSLError):
+        return "TUNNEL_TLS_FAILED"
+    if isinstance(reason, (TimeoutError, socket.timeout)):
+        return "TUNNEL_PROBE_TIMEOUT"
+    if isinstance(reason, ConnectionRefusedError):
+        return "TUNNEL_CONNECTION_REFUSED"
+    if isinstance(reason, ConnectionResetError):
+        return "TUNNEL_CONNECTION_RESET"
+    return "TUNNEL_NETWORK_FAILED"
+
+
+def report_connection(url, token, verified, failure=None):
+    if verified:
+        print("5/5 · Ready. Public HTTPS verified. Copy these two fields into Pikselvra AI → Google Colab.")
+    else:
+        print("5/5 · Local server and tunnel are running; public access is NOT verified. / "
+              "Локальный сервер и туннель работают; публичная доступность НЕ подтверждена.", flush=True)
+        # Keep the connection fields visible; full diagnostics remain in files.
+        print(str(failure).split("\n", 1)[0], flush=True)
+        print("Try connecting from the desktop app; it verifies HTTPS and the key independently. / "
+              "Попробуйте подключиться из приложения: оно отдельно проверит HTTPS и ключ.", flush=True)
+    print("Server URL:", url)
+    print("Connection token:", token)
+    print("Keep this cell running. Stop it to disconnect. Do not share the token or save notebook outputs.")
+
+
 def wait_public_health(url, token, session_id, child, tunnel, deadline, *, root=ROOT, secret_values=()):
     """An assigned hostname is not proof of a functioning public connection."""
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoTunnelRedirect())
+    # Use the same normal HTTPS/proxy environment as component downloads.
+    # Redirect handling remains strict and TLS verification stays enabled.
+    opener = urllib.request.build_opener(NoTunnelRedirect())
     request = urllib.request.Request(url + "/v1/health", headers={"Authorization": "Bearer " + token,
                                                                  "Accept-Encoding": "identity"})
     last_failure = "TUNNEL_CONNECTION_PENDING"
@@ -195,10 +235,18 @@ def wait_public_health(url, token, session_id, child, tunnel, deadline, *, root=
             if 300 <= status < 400:
                 raise RuntimeError("TUNNEL_REDIRECT_REJECTED: Public endpoint requested a redirect / Публичный адрес запросил перенаправление.") from None
             last_failure = f"HTTP {status}"
-        except (OSError, ValueError):
-            last_failure = "TUNNEL_UNREACHABLE"
+        except http.client.IncompleteRead:
+            last_failure = "TUNNEL_NETWORK_INCOMPLETE"
+        except OSError as error:
+            last_failure = network_failure(error)
+        except http.client.HTTPException:
+            last_failure = "TUNNEL_INVALID_HTTP"
+        except ValueError:
+            last_failure = "TUNNEL_INVALID_HEALTH"
         time.sleep(min(2, max(0, deadline - time.monotonic())))
-    raise RuntimeError(f"TUNNEL_PUBLIC_UNREACHABLE: Public HTTPS connection was not ready within 120 seconds ({last_failure}). "
+    error_type = PublicHealthUnavailable if (last_failure.startswith(("TUNNEL_DNS_", "TUNNEL_TLS_", "TUNNEL_PROBE_TIMEOUT", "TUNNEL_CONNECTION_", "TUNNEL_NETWORK_"))
+                                            or last_failure in ("HTTP 429", "HTTP 502", "HTTP 503", "HTTP 504")) else RuntimeError
+    raise error_type(f"TUNNEL_PUBLIC_UNREACHABLE: Public HTTPS connection was not ready within 120 seconds ({last_failure}). "
                        "The notebook has not advertised readiness. / Публичное HTTPS-подключение не стало доступно за 120 секунд; готовность не подтверждена.\n" +
                        startup_diagnostics(root, (token, *secret_values), tunnel_only=True))
 
@@ -270,12 +318,15 @@ def main(civitai_token=""):
         cloudflared.chmod(0o700)
         tunnel, tunnel_stream, url = start_tunnel(cloudflared, child, root=ROOT, secret_values=(token, civitai_token))
         print("4/5 · Verifying the public HTTPS connection / Проверяем доступность через HTTPS", flush=True)
-        wait_public_health(url, token, local_health["sessionId"], child, tunnel, time.monotonic() + 120,
-                           root=ROOT, secret_values=(civitai_token,))
-        print("5/5 · Ready. Public HTTPS verified. Copy these two fields into Pikselvra AI → Google Colab.")
-        print("Server URL:", url)
-        print("Connection token:", token)
-        print("Keep this cell running. Stop it to disconnect. Do not share the token or save notebook outputs.")
+        probe_failure = None
+        try:
+            wait_public_health(url, token, local_health["sessionId"], child, tunnel, time.monotonic() + 120,
+                               root=ROOT, secret_values=(civitai_token,))
+        except PublicHealthUnavailable as error:
+            # A failed self-request is not evidence that the desktop cannot
+            # connect. Keep the owned processes alive without claiming Ready.
+            probe_failure = error
+        report_connection(url, token, probe_failure is None, probe_failure)
         # No keepalive/anti-idle simulation: Colab remains in charge of its limits.
         while child.poll() is None and tunnel.poll() is None:
             time.sleep(5)

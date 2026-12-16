@@ -175,11 +175,12 @@ app version and safe transport counters. Submitted-task recovery keeps the task
 ID/settings only in memory and continues the same task after a transient polling
 failure; it does not automatically submit a replacement generation.
 
-Readiness now requires an authenticated public HTTPS health request matching the
+Verified readiness requires an authenticated public HTTPS health request matching the
 local session and protocol, not merely a hostname printed by cloudflared. The
 bootstrap allows up to 120 seconds for DNS/gateway propagation and never follows
-a redirect with the connection key. Failure cleans up owned processes and shows
-a fixed code plus redacted tunnel diagnostics. A public GET / landing page gives
+a redirect with the connection key. A network-only failure keeps the owned server/tunnel alive, prints an explicit
+unverified status and allows the desktop to verify its own network path.
+Authentication, identity, redirect and process failures remain fatal. A public GET / landing page gives
 RU/EN connection instructions only; API routes still require Bearer auth. The
 root page exposes no readiness/session/specs/job information or credentials.
 Connection-dialog errors preserve safe codes/counters instead of replacing all
@@ -193,3 +194,12 @@ reset for each chunk. Negotiation keeps compatibility with 64 KiB-only adapters.
 Safe timeout diagnostics identify connect/headers/body, elapsed milliseconds,
 validated byte offset and total size when known. A fast connect timeout is not
 evidence that the overall transfer deadline expired.
+
+Notebook public probes use normal HTTPS/proxy environment settings, matching
+component downloads; redirects with the Bearer key remain blocked and TLS
+verification remains enabled. Probe failures distinguish DNS, TLS/certificate,
+timeout, refused/reset connection and invalid response using fixed codes and
+numeric reason codes. Raw exception strings, proxy values and credentials are
+not included. A notebook unable to call its own public hostname does not prove
+that the user's desktop cannot reach it. Such a failure must not tear down the
+local engine or advertise verified Ready. This corrective change is notebook-only.
