@@ -23,7 +23,7 @@ CLOUDFLARED_VERSION = "2026.12.0"
 CLOUDFLARED_SHA256 = "55a73f40dfac9bee4a3bde83d8e8ff9364ba35816c4921adca949dc4fb9ba3ef"
 PUBLIC_ROOT = "https://pikselvra-ai.github.io/colab/"
 # Updated together with bridge.py and the notebook; rejects a partial publication.
-BRIDGE_SHA256 = "b10b139d59a2acb2257e22aef456be2bc8e1daa4675b30316dbf85f8c265feef"
+BRIDGE_SHA256 = "d5ef920251949bbeb1f001cdaaddcdad35c39971f67c613f36c1ca836724ae35"
 ROOT = Path("/content/pikselvra")
 
 
@@ -39,11 +39,39 @@ def download(url, target, sha256):
     target.write_bytes(data)
 
 
-def wait_health(process, token, deadline):
+def startup_diagnostics(root: Path, secret_values=()) -> str:
+    """Show bounded startup logs locally in Colab, never publish/upload them."""
+    sections = []
+    for label, path in (("bridge.log", root / "bridge.log"),
+                        ("bridge-engine.log", root / "Fooocus-API" / "bridge-engine.log")):
+        try:
+            with path.open("rb") as handle:
+                offset = max(0, path.stat().st_size - 12000)
+                handle.seek(offset)
+                data = handle.read(12000)
+                if offset:
+                    # Do not expose a credential fragment cut at the tail boundary.
+                    data = data.partition(b"\n")[2]
+                text = data.decode("utf-8", errors="replace")
+        except OSError:
+            continue
+        for secret in sorted((value for value in secret_values if value), key=len, reverse=True):
+            text = text.replace(secret, "[redacted]")
+        text = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", text)
+        text = re.sub(r"(?im)(authorization\s*[:=]\s*)(?:bearer\s+)?[^\r\n]+", r"\1[redacted]", text)
+        text = re.sub(r"https?://[^\s<>\"']+", "[remote URL]", text)
+        if text.strip():
+            sections.append(f"--- {label} (last lines / последние строки) ---\n{text.strip()}")
+    return "\n\n".join(sections) or "Startup logs are empty or unavailable / Логи запуска пусты или недоступны."
+
+
+def wait_health(process, token, deadline, *, root=ROOT, secret_values=()):
     request = urllib.request.Request("http://127.0.0.1:7866/v1/health", headers={"Authorization": "Bearer " + token})
     while time.monotonic() < deadline:
-        if process.poll() is not None:
-            raise RuntimeError("Server preparation stopped. Open /content/pikselvra/bridge.log and Fooocus-API/bridge-engine.log in Colab Files for details.")
+        exit_code = process.poll()
+        if exit_code is not None:
+            details = startup_diagnostics(root, (token, *secret_values))
+            raise RuntimeError(f"Fooocus preparation stopped / Подготовка Fooocus остановлена (exit {exit_code}).\n{details}")
         try:
             with urllib.request.urlopen(request, timeout=5) as response:
                 if json.load(response).get("ok"):
@@ -51,7 +79,8 @@ def wait_health(process, token, deadline):
         except (OSError, ValueError):
             pass
         time.sleep(2)
-    raise RuntimeError("Preparation exceeded 25 minutes. Check the Colab log and available GPU, RAM and disk.")
+    details = startup_diagnostics(root, (token, *secret_values))
+    raise RuntimeError(f"Preparation exceeded 25 minutes / Подготовка длится дольше 25 минут.\n{details}")
 
 
 def main(civitai_token=""):
@@ -90,7 +119,8 @@ def main(civitai_token=""):
     download(PUBLIC_ROOT + "bridge.py", bridge_path, BRIDGE_SHA256)
     print("3/5 · Starting Fooocus; required engine defaults may download on first start", flush=True)
     token = secrets.token_urlsafe(36)
-    env = dict(os.environ, PIKSELVRA_COLAB_TOKEN=token, CIVITAI_API_TOKEN=civitai_token)
+    env = dict(os.environ, PIKSELVRA_COLAB_TOKEN=token, CIVITAI_API_TOKEN=civitai_token,
+               MPLBACKEND="Agg")
     log_path = ROOT / "bridge.log"
     log_path.touch(mode=0o600, exist_ok=True)
     os.chmod(log_path, 0o600)
@@ -118,7 +148,7 @@ def main(civitai_token=""):
         log.close()
     atexit.register(cleanup)
     try:
-        wait_health(child, token, time.monotonic() + 1500)
+        wait_health(child, token, time.monotonic() + 1500, root=ROOT, secret_values=(civitai_token,))
         print("4/5 · Opening a temporary HTTPS connection", flush=True)
         cloudflared = ROOT / "cloudflared"
         download(f"https://github.com/cloudflare/cloudflared/releases/download/{CLOUDFLARED_VERSION}/cloudflared-linux-amd64", cloudflared, CLOUDFLARED_SHA256)

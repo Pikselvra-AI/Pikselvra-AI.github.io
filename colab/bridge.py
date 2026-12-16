@@ -323,6 +323,9 @@ class Backend:
         # No auth secret in process arguments or upstream logs.
         env = {k: v for k, v in os.environ.items() if k not in {"PIKSELVRA_COLAB_TOKEN", "CIVITAI_API_TOKEN"}}
         env["PYTHONUNBUFFERED"] = "1"
+        # Colab's inline backend belongs to its notebook Python environment.
+        # The isolated API is headless and must not import notebook-only modules.
+        env["MPLBACKEND"] = "Agg"
         self.process = subprocess.Popen(args, cwd=self.root, env=env, stdout=self.log, stderr=subprocess.STDOUT, start_new_session=True)
         deadline = time.monotonic() + 1200
         while time.monotonic() < deadline:

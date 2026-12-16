@@ -22,6 +22,11 @@ code directly under `repositories/Fooocus`; it is not a Git submodule. The upstr
 entrypoint may download required anime engine defaults during startup. There is
 no predefined list of user models. Selected missing models download on request.
 
+The isolated server explicitly uses Matplotlib's headless `Agg` backend instead
+of inheriting Colab's notebook-only inline backend. If startup fails, the notebook
+shows bounded tails of both startup logs with credentials and remote URLs redacted;
+logs are displayed in the user's notebook and are not uploaded to the project.
+
 The bridge binds to loopback; a Cloudflare Quick Tunnel provides temporary HTTPS.
 Cloudflared 2026.12.0's Linux amd64 SHA256 was checked against the official GitHub
 release API on 2026-12-16:
