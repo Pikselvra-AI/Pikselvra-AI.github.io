@@ -39,11 +39,13 @@ def download(url, target, sha256):
     target.write_bytes(data)
 
 
-def startup_diagnostics(root: Path, secret_values=()) -> str:
+def startup_diagnostics(root: Path, secret_values=(), *, tunnel_only=False) -> str:
     """Show bounded startup logs locally in Colab, never publish/upload them."""
     sections = []
-    for label, path in (("bridge.log", root / "bridge.log"),
-                        ("bridge-engine.log", root / "Fooocus-API" / "bridge-engine.log")):
+    logs = (("tunnel.log", root / "tunnel.log"),) if tunnel_only else (
+        ("bridge.log", root / "bridge.log"),
+        ("bridge-engine.log", root / "Fooocus-API" / "bridge-engine.log"))
+    for label, path in logs:
         try:
             with path.open("rb") as handle:
                 offset = max(0, path.stat().st_size - 12000)
@@ -81,6 +83,77 @@ def wait_health(process, token, deadline, *, root=ROOT, secret_values=()):
         time.sleep(2)
     details = startup_diagnostics(root, (token, *secret_values))
     raise RuntimeError(f"Preparation exceeded 25 minutes / Подготовка длится дольше 25 минут.\n{details}")
+
+
+def stop_tunnel(process):
+    if process.poll() is None:
+        process.terminate()
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait(timeout=5)
+
+
+def start_tunnel(cloudflared, child, *, root=ROOT, secret_values=()):
+    """Retry only explicit provisioning throttles, without restarting Fooocus.
+
+    cloudflared does not expose Retry-After here. These are bounded conservative
+    local delays, not a promise that the provider's limit will reset by then.
+    """
+    path = root / "tunnel.log"
+    for attempt in range(3):
+        path.touch(mode=0o600, exist_ok=True)
+        os.chmod(path, 0o600)
+        stream = path.open("wb")
+        process = None
+        connected = False
+        try:
+            process = subprocess.Popen([str(cloudflared), "tunnel", "--no-autoupdate", "--url", "http://127.0.0.1:7866"],
+                                       stdout=stream, stderr=subprocess.STDOUT)
+            deadline = time.monotonic() + 90
+            limited = False
+            while time.monotonic() < deadline:
+                if child.poll() is not None:
+                    raise RuntimeError("The local Colab server stopped while opening HTTPS / Локальный сервер остановился при подключении HTTPS.")
+                exit_code = process.poll()
+                details = startup_diagnostics(root, secret_values, tunnel_only=True)
+                if exit_code is not None:
+                    limited = bool(re.search(r"quick tunnel provisioning failed with status 429\b", details, re.I))
+                    if not limited:
+                        raise RuntimeError(f"HTTPS tunnel failed / Ошибка HTTPS-туннеля (exit {exit_code}).\n{details}")
+                    break
+                # The actual address is read only locally and printed on success.
+                match = re.search(r"https://[a-z0-9-]+\.trycloudflare\.com", path.read_text(errors="replace"))
+                if match:
+                    connected = True
+                    return process, stream, match.group(0)
+                time.sleep(1)
+            if not limited:
+                raise RuntimeError("Temporary HTTPS address was not received within 90 seconds / HTTPS-адрес не получен за 90 секунд.\n" +
+                                   startup_diagnostics(root, secret_values, tunnel_only=True))
+        finally:
+            # Successful return transfers ownership to main's cleanup routine.
+            if process is not None and not connected:
+                stop_tunnel(process)
+                stream.close()
+            elif process is None:
+                stream.close()
+        if attempt == 2:
+            raise RuntimeError("TUNNEL_RATE_LIMITED: Cloudflare refused tunnel creation (HTTP 429) after 3 attempts. "
+                               "Try again later; the reset time is not provided. This is separate from generation or image delivery. / "
+                               "Cloudflare отклонил создание туннеля (HTTP 429) после 3 попыток. "
+                               "Повторите позже; срок снятия ограничения неизвестен. Это отдельная ошибка подключения.\n" +
+                               startup_diagnostics(root, secret_values, tunnel_only=True))
+        delay = 60 * (2 ** attempt) + secrets.randbelow(16)
+        print(f"4/5 · Cloudflare HTTP 429: waiting {delay}s before attempt {attempt + 2}/3; Fooocus stays ready. / "
+              f"Ограничение Cloudflare: ждём {delay} с перед попыткой {attempt + 2}/3; движок остаётся запущенным.", flush=True)
+        until = time.monotonic() + delay
+        while time.monotonic() < until:
+            if child.poll() is not None:
+                raise RuntimeError("The Colab server stopped during tunnel retry wait / Сервер остановился во время ожидания туннеля.")
+            time.sleep(min(1, max(0, until - time.monotonic())))
+    raise RuntimeError("TUNNEL_RATE_LIMITED")
 
 
 def main(civitai_token=""):
@@ -130,12 +203,7 @@ def main(civitai_token=""):
     tunnel_stream = None
     def cleanup():
         if tunnel is not None:
-            tunnel.terminate()
-            try:
-                tunnel.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                tunnel.kill()
-                tunnel.wait(timeout=5)
+            stop_tunnel(tunnel)
         if child.poll() is None:
             child.terminate()
             try:
@@ -153,21 +221,7 @@ def main(civitai_token=""):
         cloudflared = ROOT / "cloudflared"
         download(f"https://github.com/cloudflare/cloudflared/releases/download/{CLOUDFLARED_VERSION}/cloudflared-linux-amd64", cloudflared, CLOUDFLARED_SHA256)
         cloudflared.chmod(0o700)
-        tunnel_log = ROOT / "tunnel.log"
-        tunnel_stream = tunnel_log.open("wb")
-        tunnel = subprocess.Popen([str(cloudflared), "tunnel", "--no-autoupdate", "--url", "http://127.0.0.1:7866"], stdout=tunnel_stream, stderr=subprocess.STDOUT)
-        deadline = time.monotonic() + 90
-        url = None
-        while time.monotonic() < deadline:
-            if tunnel.poll() is not None:
-                raise RuntimeError("HTTPS tunnel failed; inspect /content/pikselvra/tunnel.log.")
-            match = re.search(r"https://[a-z0-9-]+\.trycloudflare\.com", tunnel_log.read_text(errors="replace"))
-            if match:
-                url = match.group(0)
-                break
-            time.sleep(1)
-        if not url:
-            raise RuntimeError("Temporary HTTPS address was not received. Try running again later.")
+        tunnel, tunnel_stream, url = start_tunnel(cloudflared, child, root=ROOT, secret_values=(token, civitai_token))
         print("5/5 · Ready. Copy these two fields into Pikselvra AI → Google Colab.")
         print("Server URL:", url)
         print("Connection token:", token)

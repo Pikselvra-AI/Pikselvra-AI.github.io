@@ -154,3 +154,13 @@ and fixed stage/error names in diagnostics; prompts, connection URLs and tokens
 are not included. The JSON client path requires rebuilding the desktop app as
 well as opening the refreshed notebook. Updating the notebook alone does not
 update an installed app.
+
+Tunnel provisioning HTTP 429 is distinct from image delivery and generation.
+Bootstrap makes at most three provisioning attempts. Explicit creation throttles
+wait 60–75 seconds, then 120–135 seconds, without restarting Fooocus during the
+wait. These local delays do not predict the provider's limit-reset time. Other
+startup errors fail immediately with a bounded, redacted tunnel-log tail. A
+90-second address-discovery timeout stops the owned tunnel process. Terminal
+failure cleans up owned processes; no automatic runtime reset, alternate identity
+or limit bypass is attempted. This bootstrap-only change needs a fresh notebook,
+not another desktop app rebuild.
