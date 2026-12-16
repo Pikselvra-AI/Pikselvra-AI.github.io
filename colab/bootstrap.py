@@ -23,7 +23,7 @@ CLOUDFLARED_VERSION = "2026.12.0"
 CLOUDFLARED_SHA256 = "55a73f40dfac9bee4a3bde83d8e8ff9364ba35816c4921adca949dc4fb9ba3ef"
 PUBLIC_ROOT = "https://pikselvra-ai.github.io/colab/"
 # Updated together with bridge.py and the notebook; rejects a partial publication.
-BRIDGE_SHA256 = "d5ef920251949bbeb1f001cdaaddcdad35c39971f67c613f36c1ca836724ae35"
+BRIDGE_SHA256 = "69cac6f9eb035a2763cba05b015baa6634489aad7de20b2370db2a943cd08f36"
 ROOT = Path("/content/pikselvra")
 
 

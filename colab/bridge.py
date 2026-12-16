@@ -318,8 +318,10 @@ class Backend:
         os.chmod(log_path, 0o600)
         self.log = log_path.open("wb")
         args = [sys.executable, "main.py", "--host", "127.0.0.1", "--port", "8888", "--skip-pip",
-                "--preset", "anime", "--queue-size", "1", "--queue-history", "4", "--disable-image-log",
+                "--preset", "anime", "--queue-size", "1", "--queue-history", "4",
                 "--always-" + profile]
+        # Do not use --disable-image-log: this pinned Fooocus version puts final
+        # images in temp_path with that flag, and its API excludes those files.
         # No auth secret in process arguments or upstream logs.
         env = {k: v for k, v in os.environ.items() if k not in {"PIKSELVRA_COLAB_TOKEN", "CIVITAI_API_TOKEN"}}
         env["PYTHONUNBUFFERED"] = "1"

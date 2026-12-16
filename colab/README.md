@@ -27,6 +27,12 @@ of inheriting Colab's notebook-only inline backend. If startup fails, the notebo
 shows bounded tails of both startup logs with credentials and remote URLs redacted;
 logs are displayed in the user's notebook and are not uploaded to the project.
 
+Image logging must stay enabled in this pinned Fooocus version: disabling it moves
+final images into its temporary folder, which its API excludes from returned
+results. The API moves accepted final images into its served output directory.
+Fooocus diagnostic and HTML logs can contain prompts/model names and remain in
+the user's Colab runtime until it is cleared; they are not exposed by the bridge.
+
 The bridge binds to loopback; a Cloudflare Quick Tunnel provides temporary HTTPS.
 Cloudflared 2026.12.0's Linux amd64 SHA256 was checked against the official GitHub
 release API on 2026-12-16:
