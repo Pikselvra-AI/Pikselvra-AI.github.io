@@ -44,7 +44,7 @@ JOB_TTL = 3600
 JOB_TIMEOUT = 30 * 60
 FILE_PATH = re.compile(r"^/files/[0-9]{4}-[0-9]{2}-[0-9]{2}/[A-Za-z0-9_.-]+\.(?:png|jpg|jpeg|webp)$")
 PROXY_GET = {"/ping", "/v1/engines/all-models", "/v1/engines/styles", "/v1/generation/query-job"}
-PROXY_POST = {"/v1/generation/text-to-image", "/v1/generation/image-upscale-vary",
+PROXY_POST = {"/v2/generation/image-prompt", "/v1/generation/text-to-image", "/v1/generation/image-upscale-vary",
               "/v1/tools/describe-image", "/v1/generation/stop", "/v1/engine/control/"}
 IMAGE_FIELDS = {"input_image", "input_mask", "enhance_input_image", "cn_img1", "cn_img2", "cn_img3", "cn_img4"}
 
@@ -237,6 +237,30 @@ def build_request(settings: dict) -> dict:
     return result
 
 
+def image_edit_request(request: dict, edit: dict):
+    if not isinstance(edit, dict) or not isinstance(edit.get("prompt", ""), str):
+        raise BridgeError("IMAGE_EDIT_INVALID")
+    encoded = edit.get("imageBase64")
+    if not isinstance(encoded, str) or len(encoded) > 2_800_000:
+        raise BridgeError("IMAGE_EDIT_INVALID")
+    try:
+        image = base64.b64decode(encoded, validate=True)
+    except (ValueError, TypeError):
+        raise BridgeError("IMAGE_EDIT_INVALID") from None
+    if not image.startswith(b"\xff\xd8\xff") or len(image) > 2 * 1024 * 1024:
+        raise BridgeError("IMAGE_EDIT_INVALID")
+    weights = {"close": 0.9, "balanced": 0.6, "free": 0.35}
+    strength = edit.get("strength", "balanced")
+    if not isinstance(strength, str) or strength not in weights:
+        raise BridgeError("IMAGE_EDIT_INVALID")
+    request["prompt"] = ", ".join(x.strip() for x in (request.get("prompt", ""), edit.get("prompt", "")) if x.strip())
+    payload = dict(request)
+    payload["save_extension"] = payload.pop("output_format", "png")
+    payload["image_prompts"] = [{"cn_img": encoded, "cn_type": "ImagePrompt",
+                                 "cn_stop": 0.5, "cn_weight": weights[strength]}]
+    return payload
+
+
 def validate_proxy_body(body: bytes, content_type: str) -> dict:
     """Block upstream URL fetching and webhook/custom-model escape hatches."""
     if "application/json" in content_type:
@@ -261,6 +285,16 @@ def validate_proxy_body(body: bytes, content_type: str) -> dict:
             raise BridgeError("REMOTE_INPUT_UNSUPPORTED", "Upload the image itself rather than a URL.")
         if key in {"base_model_name", "refiner_model_name"} and value not in (None, "", "None"):
             model_relative(value)
+    if "image_prompts" in data:
+        prompts = data["image_prompts"]
+        if not isinstance(prompts, list) or len(prompts) > 4:
+            raise BridgeError("IMAGE_EDIT_INVALID")
+        for prompt in prompts:
+            if not isinstance(prompt, dict):
+                raise BridgeError("IMAGE_EDIT_INVALID")
+            value = prompt.get("cn_img")
+            if value is not None:
+                image_edit_request({}, {"imageBase64": value})
     loras = data.get("loras", [])
     if isinstance(loras, str):
         loras = json.loads(loras)
@@ -407,7 +441,7 @@ class Bridge:
 
     def health(self):
         return {"ok": self.backend.ready, "id": self.session, "sessionId": self.session, "protocolVersion": 1,
-                "adapterRevision": ADAPTER_REVISION, "name": "Google Colab", "capabilities": ["fooocus"], "busy": self.work.locked(),
+                "adapterRevision": ADAPTER_REVISION, "name": "Google Colab", "capabilities": ["fooocus", "image-prompt", "image-prompt-v2"], "busy": self.work.locked(),
                 "allowModelDownload": True, "memoryProfile": self.backend.profile,
                 "limitations": ["No PixAI", "Civitai or public Hugging Face safetensors downloads", "One active operation", "Temporary runtime storage"]}
 
@@ -581,13 +615,17 @@ class Bridge:
             self.ensure_models(payload.get("models", []), job)
             if request:
                 self.verify_models(request)
+                edit_request = image_edit_request(request, payload["imageEdit"]) if payload.get("imageEdit") is not None else None
                 for attempt in range(2):
                     log_path = self.backend.root / "bridge-engine.log"
                     log_offset = log_path.stat().st_size if log_path.is_file() else 0
                     try:
                         job.phase = "generating"
                         job.upstream = ""
-                        reply = self.backend.json("POST", "/v1/generation/text-to-image", json_body=request)
+                        if edit_request:
+                            reply = self.backend.json("POST", "/v2/generation/image-prompt", json_body=edit_request)
+                        else:
+                            reply = self.backend.json("POST", "/v1/generation/text-to-image", json_body=request)
                         upstream = str(reply.get("job_id", ""))
                         if not re.fullmatch(r"[A-Za-z0-9_-]{1,120}", upstream):
                             raise BridgeError("ENGINE_RESPONSE_INVALID")
@@ -665,7 +703,7 @@ class Bridge:
         if "image_type" in query and query["image_type"] not in (["Photo"], ["Anime"]):
             raise BridgeError("DESCRIBE_TYPE_INVALID")
         data = validate_proxy_body(body, content_type) if method == "POST" else {}
-        heavy = route in {"/v1/generation/text-to-image", "/v1/generation/image-upscale-vary", "/v1/tools/describe-image"}
+        heavy = route in {"/v2/generation/image-prompt", "/v1/generation/text-to-image", "/v1/generation/image-upscale-vary", "/v1/tools/describe-image"}
         acquired = False
         if heavy:
             if not self.backend.ready:
