@@ -44,7 +44,7 @@ JOB_TTL = 3600
 JOB_TIMEOUT = 30 * 60
 FILE_PATH = re.compile(r"^/files/[0-9]{4}-[0-9]{2}-[0-9]{2}/[A-Za-z0-9_.-]+\.(?:png|jpg|jpeg|webp)$")
 PROXY_GET = {"/ping", "/v1/engines/all-models", "/v1/engines/styles", "/v1/generation/query-job"}
-PROXY_POST = {"/v2/generation/image-prompt", "/v1/generation/text-to-image", "/v1/generation/image-upscale-vary",
+PROXY_POST = {"/v2/generation/image-inpaint-outpaint", "/v2/generation/image-prompt", "/v1/generation/text-to-image", "/v1/generation/image-upscale-vary",
               "/v1/tools/describe-image", "/v1/generation/stop", "/v1/engine/control/"}
 IMAGE_FIELDS = {"input_image", "input_mask", "enhance_input_image", "cn_img1", "cn_img2", "cn_img3", "cn_img4"}
 
@@ -261,6 +261,31 @@ def image_edit_request(request: dict, edit: dict):
     return payload
 
 
+def inpaint_request(request: dict, edit: dict):
+    if not isinstance(edit, dict) or edit.get("mode") not in ("modify", "remove") or not isinstance(edit.get("prompt"), str):
+        raise BridgeError("INPAINT_INVALID")
+    for key in ("imageBase64", "maskBase64"):
+        value = edit.get(key)
+        if not isinstance(value, str) or not value or len(value) > 7 * 1024 * 1024:
+            raise BridgeError("INPAINT_INVALID")
+        try:
+            decoded = base64.b64decode(value, validate=True)
+        except (ValueError, TypeError):
+            raise BridgeError("INPAINT_INVALID") from None
+        if not decoded.startswith((b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff")):
+            raise BridgeError("INPAINT_INVALID")
+    if edit["mode"] == "modify" and not edit["prompt"].strip():
+        raise BridgeError("INPAINT_INVALID")
+    result = dict(request)
+    result["save_extension"] = "png"
+    result.pop("output_format", None)
+    result.update(input_image=edit["imageBase64"], input_mask=edit["maskBase64"],
+                  image_number=1, image_prompts=[], outpaint_selections=[],
+                  prompt=edit["prompt"].strip() if edit["mode"] == "remove" else request.get("prompt", ""),
+                  inpaint_additional_prompt=edit["prompt"].strip() if edit["mode"] == "modify" else "")
+    return result
+
+
 def validate_proxy_body(body: bytes, content_type: str) -> dict:
     """Block upstream URL fetching and webhook/custom-model escape hatches."""
     if "application/json" in content_type:
@@ -441,7 +466,7 @@ class Bridge:
 
     def health(self):
         return {"ok": self.backend.ready, "id": self.session, "sessionId": self.session, "protocolVersion": 1,
-                "adapterRevision": ADAPTER_REVISION, "name": "Google Colab", "capabilities": ["fooocus", "image-prompt", "image-prompt-v2"], "busy": self.work.locked(),
+                "adapterRevision": ADAPTER_REVISION, "name": "Google Colab", "capabilities": ["fooocus", "image-prompt", "image-prompt-v2", "inpaint-v2"], "busy": self.work.locked(),
                 "allowModelDownload": True, "memoryProfile": self.backend.profile,
                 "limitations": ["No PixAI", "Civitai or public Hugging Face safetensors downloads", "One active operation", "Temporary runtime storage"]}
 
@@ -615,14 +640,17 @@ class Bridge:
             self.ensure_models(payload.get("models", []), job)
             if request:
                 self.verify_models(request)
-                edit_request = image_edit_request(request, payload["imageEdit"]) if payload.get("imageEdit") is not None else None
+                inpaint = inpaint_request(request, payload["inpaint"]) if payload.get("inpaint") is not None else None
+                edit_request = image_edit_request(request, payload["imageEdit"]) if payload.get("imageEdit") is not None and not inpaint else None
                 for attempt in range(2):
                     log_path = self.backend.root / "bridge-engine.log"
                     log_offset = log_path.stat().st_size if log_path.is_file() else 0
                     try:
-                        job.phase = "generating"
+                        job.phase = "inpainting" if inpaint else "generating"
                         job.upstream = ""
-                        if edit_request:
+                        if inpaint:
+                            reply = self.backend.json("POST", "/v2/generation/image-inpaint-outpaint", json_body=inpaint)
+                        elif edit_request:
                             reply = self.backend.json("POST", "/v2/generation/image-prompt", json_body=edit_request)
                         else:
                             reply = self.backend.json("POST", "/v1/generation/text-to-image", json_body=request)
@@ -638,7 +666,7 @@ class Bridge:
                         job.message = "Recovering GPU memory; retrying the same settings once"
                         self.backend.start(economical=True)
                 settings = payload["settings"]
-                if settings.get("improveQuality") and settings.get("upscaleLevel", "Disabled") != "Disabled":
+                if not inpaint and settings.get("improveQuality") and settings.get("upscaleLevel", "Disabled") != "Disabled":
                     enhanced = []
                     job.phase = "upscaling"
                     for item in results:
@@ -661,7 +689,7 @@ class Bridge:
                 raise BridgeError("CANCELLED")
             job.status, job.phase, job.progress, job.message = "done", "done", 100, "Ready"
         except Exception as error:
-            if job.phase in ("generating", "upscaling") and not job.upstream:
+            if job.phase in ("generating", "upscaling", "inpainting") and not job.upstream:
                 self.backend.stop()
             code = error.code if isinstance(error, BridgeError) else "BRIDGE_OPERATION_FAILED"
             job.status = "cancelled" if code == "CANCELLED" else "error"
@@ -703,7 +731,10 @@ class Bridge:
         if "image_type" in query and query["image_type"] not in (["Photo"], ["Anime"]):
             raise BridgeError("DESCRIBE_TYPE_INVALID")
         data = validate_proxy_body(body, content_type) if method == "POST" else {}
-        heavy = route in {"/v2/generation/image-prompt", "/v1/generation/text-to-image", "/v1/generation/image-upscale-vary", "/v1/tools/describe-image"}
+        if route == "/v2/generation/image-inpaint-outpaint":
+            inpaint_request(data, {"imageBase64": data.get("input_image"), "maskBase64": data.get("input_mask"),
+                                   "mode": "remove", "prompt": ""})
+        heavy = route in {"/v2/generation/image-inpaint-outpaint", "/v2/generation/image-prompt", "/v1/generation/text-to-image", "/v1/generation/image-upscale-vary", "/v1/tools/describe-image"}
         acquired = False
         if heavy:
             if not self.backend.ready:
